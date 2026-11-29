@@ -1,10 +1,10 @@
 ---
 title: "ER-MKV-Remux: Architektur"
 schema_version: "1.0"
-version: "0.2.1"
-last_updated: "2026-11-29T10:26:54Z"
-tier: 2
-ai_usage: "selective"
+version: "0.3.0"
+last_updated: "2026-11-29T10:33:48Z"
+tier: 5
+ai_usage: "allowed"
 status: "draft"
 ---
 
@@ -29,8 +29,8 @@ Batch, UHD-Spezialfunktionen, Kopierschutzumgehung, AACS-/BD+-Entschlüsselung.
 außerhalb des Supports. Stabile SDKs der 10.0-Reihe werden über `global.json`
 verwendet; Preview-SDKs sind ausgeschlossen.
 Quellen müssen für V1 bereits entschlüsselt sein. Die Anwendung darf keine
-Annahme treffen, dass dies für zukünftige Quellen dauerhaft gilt. Lizenz,
-Zielplattformen, GUI-Framework und Remux-Backend sind offen; Nutzungsrechte,
+Annahme treffen, dass dies für zukünftige Quellen dauerhaft gilt. Das Projekt
+steht unter MIT. Zielplattformen, GUI-Framework und Remux-Backend sind offen; Nutzungsrechte,
 Sicherheitsstand, Wartbarkeit und Lizenz kompatibler Abhängigkeiten sind vor
 deren Wahl zu prüfen.
 
@@ -112,7 +112,7 @@ oder externe Medienwerkzeuge implementiert. Die CLI schreibt Fehler nach
 stderr und vermeidet die Ausgabe von Pfaden im Fehlerlog; erfolgreiche Analyse
 zeigt den gewählten BDMV-Pfad.
 
-Eine spätere GUI muss den [Theme-Engine-Vertrag](../../../ER-DesignSystem/THEME_ENGINE.md)
+Eine spätere GUI muss den [Theme-Engine-Vertrag](https://github.com/Eidolf/ER-DesignSystem/blob/main/THEME_ENGINE.md)
 erfüllen: mehrere Themes, Light/Dark, Systemmodus, vollständige semantische
 Tokens, zugängliche Auswahl und Laufzeitwechsel. Es gibt derzeit keine UI oder
 implementierte Theme-Engine.
@@ -123,7 +123,8 @@ Schichten und Content-Provider sind ein Entwurf, kein Beweis der Eignung für
 jedes Medium. Nach dem ER-Release-Standard ist CalVer `YYYY.M.PATCH` das
 Default; Git-Tags `v<VERSION>`, Nightlies mit UTC-Zeitstempel und nur Stable
 als Grundlage für die nächste Version. Kein Tag und kein Release erstellt.
-Lizenz- und Freigabeentscheidung bleiben offen.
+Die öffentliche Repositoryveröffentlichung unter MIT ist freigegeben;
+eine Produktreleasefreigabe steht aus.
 
 ## 7. Qualität, Risiken und Abnahme
 
@@ -143,6 +144,6 @@ nicht erfüllt.
 
 BDMV: Blu-ray-Verzeichnisstruktur; MPLS: Playlist; CLPI: Clip-Information;
 M2TS: Transportstream; Remux: Übernahme in einen anderen Container ohne
-Neukodierung. Offen: Lizenz, Zielbetriebssysteme, ISO-Mounting, Laufwerkserkennung,
+Neukodierung. Offen: Zielbetriebssysteme, ISO-Mounting, Laufwerkserkennung,
 Parser und Muxer, Hauptfilmheuristik, Theme-Implementierung, Testmedien,
 künftige KI-Freigaben.

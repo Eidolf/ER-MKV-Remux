@@ -1,10 +1,10 @@
 ---
 title: "ER-MKV-Remux"
 schema_version: "1.0"
-version: "0.2.1"
-last_updated: "2026-11-29T10:26:54Z"
-tier: 2
-ai_usage: "selective"
+version: "0.3.0"
+last_updated: "2026-11-29T10:33:48Z"
+tier: 5
+ai_usage: "allowed"
 status: "draft"
 ---
 
@@ -53,7 +53,6 @@ beschreibt die nächste Windows-Iteration und die GitHub-Vorbereitung.
 
 ## Projektstatus
 
-Unveröffentlicht. Lizenzentscheidung, Releasefreigabe und Sichtbarkeit sind
-offen. Der private [KnowledgeBase-Steckbrief](../ER-KnowledgeBase/Projects/ER-MKV-Remux/README.md)
-ist registriert; spätere KI-Nutzung erfordert weiterhin eine Einzelfreigabe.
-Dieses Repository ist nicht automatisch zur Veröffentlichung freigegeben.
+Findungs- und Konzeptphase, kein Produktrelease. Die Veröffentlichung des
+Projektstands als öffentliches GitHub-Repository unter der [MIT-Lizenz](LICENSE)
+wurde am 2026-11-29 freigegeben. Das private Projektwissen bleibt getrennt.

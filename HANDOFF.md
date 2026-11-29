@@ -1,10 +1,10 @@
 ---
 title: "ER-MKV-Remux: Übergabe Linux zu Windows"
 schema_version: "1.0"
-version: "0.1.1"
-last_updated: "2026-11-29T10:30:50Z"
-tier: 2
-ai_usage: "selective"
+version: "0.2.0"
+last_updated: "2026-11-29T10:33:48Z"
+tier: 5
+ai_usage: "allowed"
 status: "draft"
 ---
 
@@ -28,8 +28,9 @@ und VLC-/MPC-HC-Wiedergabe sind nicht geprüft.
 
 ## Offene Entscheidungen und Risiken
 
-- Parser, Muxer, GUI-Technologie, Hauptfilmheuristik, Zielplattformen,
-  Lizenz, Hosting-Sichtbarkeit und Releasefreigabe sind offen.
+- Parser, Muxer, GUI-Technologie, Hauptfilmheuristik, Zielplattformen
+  und Produktreleasefreigabe sind offen. Öffentliches Hosting und MIT-Lizenz
+  wurden am 2026-11-29 freigegeben.
 - Playlists können alternative Fassungen und verzweigte Clips enthalten;
   Dateinamen oder Länge allein belegen keinen Hauptfilm. Die vorhandene
   Strukturerkennung beweist keine Gültigkeit oder Entschlüsselung.
@@ -72,55 +73,16 @@ und VLC-/MPC-HC-Wiedergabe sind nicht geprüft.
 
 Weitere Details und Releasevorgaben: [Architektur](docs/arc42/README.md).
 
-## Git- und Upload-Stand
+## Git- und Veröffentlichungsstand
 
-Inventar vom 2026-11-29 vor dem initialen Projektcommit: Das lokale
-Git-Repository hatte weder Commit noch Remote oder Release. Die folgenden
-18 Projektdateien waren unversioniert und bilden den initialen Commitumfang:
+Der initiale Projektcommit ist `758fcd5`. Der Projektstand wird mit Freigabe
+vom 2026-11-29 öffentlich unter [MIT](LICENSE) bereitgestellt. Die private
+KnowledgeBase gehört nicht zu diesem Repository und wird separat gepflegt.
+Es gibt keine Produktreleases oder Release-Tags.
 
-```text
-.gitignore
-AGENTS.md
-CHANGELOG.md
-ER-MKV-Remux.sln
-HANDOFF.md
-README.md
-docs/arc42/README.md
-global.json
-src/ER.MkvRemux.Application/ER.MkvRemux.Application.csproj
-src/ER.MkvRemux.Application/SourceAnalysis.cs
-src/ER.MkvRemux.Cli/ER.MkvRemux.Cli.csproj
-src/ER.MkvRemux.Cli/Program.cs
-src/ER.MkvRemux.Domain/DiscSource.cs
-src/ER.MkvRemux.Domain/ER.MkvRemux.Domain.csproj
-src/ER.MkvRemux.Infrastructure/DirectorySourceAnalyzer.cs
-src/ER.MkvRemux.Infrastructure/ER.MkvRemux.Infrastructure.csproj
-tests/ER.MkvRemux.Tests/ER.MkvRemux.Tests.csproj
-tests/ER.MkvRemux.Tests/Program.cs
-```
-
-In der **separaten** privaten KnowledgeBase sind `AI/PROJECT_CATALOG.md`,
-`Human/Portfolio.md`, `Human/Projects.md` und `README.md` geändert; die sechs
-Dateien unter `Projects/ER-MKV-Remux/` sind dort unversioniert. Diese
-Änderungen gehören nicht zum Projektrepository und müssen gesondert geprüft
-und gesichert werden. Die KnowledgeBase und die in Projektdateien verwendeten
-Geschwister-Links sind nicht Bestandteil eines Projektuploads.
-
-Vor einem Commit oder Upload den aktuellen Status erneut mit
-`git status --short --untracked-files=all` in **beiden** Repositories prüfen.
+Vor einem Commit oder Upload den aktuellen Status mit
+`git status --short --untracked-files=all` prüfen.
 `bin/`, `obj/`, ISO-, MKV- und M2TS-Dateien werden ignoriert; dies ersetzt
 keine Prüfung auf andere Medien, Geheimnisse, Rechte oder private Inhalte.
-Projektdateien sind Tier 2: nur nach Prüfung von Ziel, Zugriff und Inhalt in
-einen entsprechend geschützten privaten Speicher übertragen; eine öffentliche
-Veröffentlichung erfordert gesonderte Freigabe. Lizenzentscheidung und
-`LICENSE` fehlen. Kein Remote, Push, Tag oder Release wurde angelegt.
-
-Vorschlag für den initialen Projektcommit nach Prüfung:
-
-```text
-feat: initialize remux concept and source inspection
-
-Document the Windows handoff and open architecture decisions.
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-```
+Nur ausdrücklich freigegebene Projektinhalte veröffentlichen; Medien,
+Schlüssel und private KnowledgeBase-Inhalte bleiben ausgeschlossen.
