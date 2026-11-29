@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ER.MkvRemux.Domain\ER.MkvRemux.Domain.csproj" />
+    <ProjectReference Include="..\..\src\ER.MkvRemux.Application\ER.MkvRemux.Application.csproj" />
+    <ProjectReference Include="..\..\src\ER.MkvRemux.Infrastructure\ER.MkvRemux.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

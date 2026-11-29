@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.[iI][sS][oO]
+*.[mM][kK][vV]
+*.[mM]2[tT][sS]
