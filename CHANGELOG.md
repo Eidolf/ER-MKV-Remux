@@ -1,8 +1,8 @@
 ---
 title: "Changelog: ER-MKV-Remux"
 schema_version: "1.0"
-version: "0.3.0"
-last_updated: "2026-11-29T10:33:48Z"
+version: "0.3.1"
+last_updated: "2026-11-29T10:36:35Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -20,6 +20,7 @@ status: "draft"
 - Fokussierte Tests für Struktur- und Fehlerfälle.
 - Übergabedokumentation für die Windows-Weiterentwicklung.
 - MIT-Lizenz und Freigabe zur öffentlichen Repositoryveröffentlichung.
+- Neon-Logo für README und Programm, einschließlich Windows-ICO und PNG.
 
 ### Geändert
 

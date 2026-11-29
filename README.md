@@ -1,14 +1,18 @@
 ---
 title: "ER-MKV-Remux"
 schema_version: "1.0"
-version: "0.3.0"
-last_updated: "2026-11-29T10:33:48Z"
+version: "0.3.1"
+last_updated: "2026-11-29T10:36:35Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
 ---
 
 # ER-MKV-Remux
+
+<p align="center">
+  <img src="assets/logo.png" alt="ER-MKV-Remux Neon-Logo: Disc wird in einen Videocontainer übertragen" width="256">
+</p>
 
 Geplant ist ein verlustfreier Blu-ray-Remuxer für bereits entschlüsselte
 Quellen: ISO, BDMV und physisches Laufwerk sollen nach MKV übertragen werden,
@@ -56,3 +60,6 @@ beschreibt die nächste Windows-Iteration und die GitHub-Vorbereitung.
 Findungs- und Konzeptphase, kein Produktrelease. Die Veröffentlichung des
 Projektstands als öffentliches GitHub-Repository unter der [MIT-Lizenz](LICENSE)
 wurde am 2026-11-29 freigegeben. Das private Projektwissen bleibt getrennt.
+Das Neon-Logo liegt als PNG und Windows-Programmsymbol unter `assets/`.
+Die CLI stellt das PNG im Ausgabeverzeichnis bereit und verwendet das ICO
+als Anwendungssymbol; eine grafische Oberfläche ist noch nicht implementiert.
