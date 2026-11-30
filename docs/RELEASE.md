@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Release-Prozess"
 schema_version: "1.0"
-version: "0.2.0"
-last_updated: "2026-11-30T18:48:00Z"
+version: "0.3.0"
+last_updated: "2026-11-30T19:24:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -104,8 +104,22 @@ und
 [`v2026.11.1-nightly.20261130.1137.46411065632.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.1137.46411065632.1)
 wurden am 2026-11-30 erfolgreich als Pre-Releases erstellt. Beide basieren
 auf dem damaligen Analyseprototyp ohne Remux-Implementierung; `latest` blieb
-unverändert. Das vorliegende Remux-Nightly wird nach dem erfolgreichen
-Build-/Testlauf separat dokumentiert.
+unverändert.
+
+Das Remux-Nightly
+[`v2026.11.1-nightly.20261130.1918.46493753178.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.1918.46493753178.1)
+wurde am 2026-11-30 aus Commit
+[`00fef99`](https://github.com/Eidolf/ER-MKV-Remux/commit/00fef9992e6a498bd25f7a3eafd9da6f81dc60de)
+als Pre-Release veröffentlicht. Der zugehörige
+[Workflow-Lauf](https://github.com/Eidolf/ER-MKV-Remux/actions/runs/46493753178)
+baute, testete, paketierte und veröffentlichte erfolgreich. Das Windows-x64-
+ZIP `ER-MKV-Remux-2026.11.1-nightly.20261130.1918.46493753178.1-win-x64.zip`
+ist 51.896.371 Bytes groß und enthält 284 Dateien ohne PDB-Symbole.
+SHA-256:
+`DDE8368DDA7C5D576A6A6BB5DB5CB7392EE398423979DCEE6128A95AE80C0C6F`.
+Der veröffentlichte Download stimmte mit der SHA-256-Datei überein; die
+entpackte GUI startete. Es wurde kein Stable-Release erstellt und `latest`
+blieb unverändert.
 
 ## Fehler und Wiederherstellung
 

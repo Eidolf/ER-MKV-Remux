@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Übergabe Linux zu Windows"
 schema_version: "1.0"
-version: "0.7.0"
-last_updated: "2026-11-30T18:48:00Z"
+version: "0.8.0"
+last_updated: "2026-11-30T19:24:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -64,6 +64,19 @@ SHA-256-Datei. Der Workflow baut, führt das Anwendungstestprogramm und
 Versionsberechnungstests aus und bricht bei Fehlern ab. Nightlies beziehen
 ihre Basis ausschließlich aus Stable-Tags, sind Pre-Releases und dürfen
 GitHub-`latest` nicht setzen; nur Stable darf `latest` setzen.
+
+Das Remux-Nightly
+[`v2026.11.1-nightly.20261130.1918.46493753178.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.1918.46493753178.1)
+wurde am 2026-11-30 aus Commit
+[`00fef99`](https://github.com/Eidolf/ER-MKV-Remux/commit/00fef9992e6a498bd25f7a3eafd9da6f81dc60de)
+veröffentlicht. Der [GitHub-Workflow](https://github.com/Eidolf/ER-MKV-Remux/actions/runs/46493753178)
+war erfolgreich. Das Windows-x64-Artefakt
+`ER-MKV-Remux-2026.11.1-nightly.20261130.1918.46493753178.1-win-x64.zip`
+ist 51.896.371 Bytes groß (284 Dateien, keine PDBs); SHA-256:
+`DDE8368DDA7C5D576A6A6BB5DB5CB7392EE398423979DCEE6128A95AE80C0C6F`.
+Der heruntergeladene Hash stimmte mit dem Release-Asset überein und die
+entpackte GUI startete. Es wurde kein Stable-Release erstellt; `latest` blieb
+unverändert.
 
 Der vollständige GUI-Klickablauf vom ISO-Auswählen bis zum MKV-Ergebnis,
 sichtbare/hörbare VLC-Wiedergabe und unabhängige MediaInfo-Prüfung sind nicht
