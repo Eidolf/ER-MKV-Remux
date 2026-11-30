@@ -16,8 +16,8 @@ Findungs- und Konzeptphase, kein bestätigtes Release. Die GUI analysiert ISO-
 und BDMV-Quellen und bietet eine unverbindliche Playlist- und Spurauswahl;
 Remux ist nicht implementiert. Die vorbereiteten Windows-Workflows und der
 erste Realmedien-Testplan stehen in [Release-Prozess](docs/RELEASE.md) und
-[Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md); Integration und GitHub-Lauf stehen
-noch aus. Die .NET-10-CLI erkennt grundlegende
+[Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md); der erste CI-Lauf auf GitHub war
+erfolgreich. Die .NET-10-CLI erkennt grundlegende
 BDMV-Verzeichnisstrukturen und listet Playlist-Dateinamen als ungeprüfte
 Kandidaten. Nur bei UDF-ISO-Quellen werden MPLS-Metadaten zusätzlich lesend
 ausgewertet: nominale Dauer, Clipkette und Winkel, Kapitelmarken sowie Audio-

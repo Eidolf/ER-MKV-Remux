@@ -50,7 +50,7 @@ status: "draft"
 - Lesende MPLS-/M2TS-Inhaltsanalyse und Kandidatenbewertung für BDMV-Verzeichnisse
   in der GUI, ohne Berichtsdatei im Quellverzeichnis.
 - CI und Release-Workflow für Windows-x64-Pakete, Stable-Tag-basierte
-  CalVer-Nightlies und Stable-Releases vorbereitet; Release-Ablauf und
+  CalVer-Nightlies und Stable-Releases integriert; Release-Ablauf und
   Testplan für die erste Nightly-ISO-Prüfung dokumentiert.
 
 ### Geändert

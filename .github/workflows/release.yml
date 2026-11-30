@@ -54,8 +54,8 @@ jobs:
       - name: Bauen, testen und Windows-Paket erzeugen
         shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: .\scripts\build-release.ps1 -Version $env:VERSION -OutputDirectory (Join-Path $env:RUNNER_TEMP 'release')
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: .\scripts\build-release.ps1 -Version $env:RELEASE_VERSION -OutputDirectory (Join-Path $env:RUNNER_TEMP 'release')
       - name: Paket als Workflow-Artefakt sichern
         uses: actions/upload-artifact@v4
         with:
@@ -65,16 +65,16 @@ jobs:
       - name: Stable-Basis erneut prüfen und unveränderlichen Tag erstellen
         shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           git fetch origin --tags
           if ($LASTEXITCODE -ne 0) { throw 'Tags konnten nicht aktualisiert werden.' }
           $candidate = python .\scripts\release_version.py --type stable
           if ($LASTEXITCODE -ne 0) { throw 'Stable-Basis konnte nicht bestimmt werden.' }
-          if (($env:VERSION -split '-nightly\.')[0] -ne $candidate) {
+          if (($env:RELEASE_VERSION -split '-nightly\.')[0] -ne $candidate) {
             throw 'Stable-Basis oder UTC-Monat hat sich geändert; Lauf erneut starten.'
           }
-          $tag = "v$env:VERSION"
+          $tag = "v$env:RELEASE_VERSION"
           git tag $tag $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Tag existiert bereits oder konnte nicht erstellt werden.' }
           git push origin "refs/tags/$tag"
@@ -83,12 +83,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
           RELEASE_TYPE: ${{ inputs.release_type || 'nightly' }}
         run: |
-          $tag = "v$env:VERSION"
-          $zip = Join-Path $env:RUNNER_TEMP "release\ER-MKV-Remux-$env:VERSION-win-x64.zip"
+          $tag = "v$env:RELEASE_VERSION"
+          $zip = Join-Path $env:RUNNER_TEMP "release\ER-MKV-Remux-$env:RELEASE_VERSION-win-x64.zip"
           $flags = if ($env:RELEASE_TYPE -eq 'nightly') { @('--prerelease', '--latest=false') } else { @('--latest=true') }
-          gh release create $tag $zip "$zip.sha256" --verify-tag --title "ER-MKV-Remux $env:VERSION" --generate-notes `
+          gh release create $tag $zip "$zip.sha256" --verify-tag --title "ER-MKV-Remux $env:RELEASE_VERSION" --generate-notes `
             --notes 'Analyseprototyp: nur bereits entschlüsselte Quellen; kein Remuxing.' @flags
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release konnte nicht veröffentlicht werden; Tag nicht löschen oder verschieben.' }

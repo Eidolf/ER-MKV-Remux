@@ -183,8 +183,8 @@ als Grundlage für die nächste Version. Kein Tag und kein Release erstellt.
 Die öffentliche Repositoryveröffentlichung unter MIT ist freigegeben;
 eine Produktreleasefreigabe steht aus. Der vorbereitete Windows-Releaseprozess,
 die Abgrenzung von Nightly und Stable sowie die Paketstruktur sind im
-[Release-Prozess](../RELEASE.md) beschrieben. Die Workflows sind erst nach
-Integration und erfolgreichem GitHub-Lauf als veröffentlicht bestätigt.
+[Release-Prozess](../RELEASE.md) beschrieben. Die Workflows sind integriert;
+der erste CI-Lauf auf GitHub war erfolgreich.
 
 ## 7. Qualität, Risiken und Abnahme
 

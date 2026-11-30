@@ -21,9 +21,8 @@ ohne Video, Audio oder Untertitel zu konvertieren.
 ## Konzeptstand
 
 Ein Windows-Forms-Prototyp ermöglicht die manuelle Analyse und Auswahl für
-Testzwecke. Für Builds und Veröffentlichungen sind Nightly- und Stable-Abläufe
-nach ER-Standard vorbereitet; ein GitHub-Lauf und eine Veröffentlichung müssen
-nach Integration erst noch bestätigt werden. Details zu Paket, Download,
+Testzwecke. CI sowie Nightly- und Stable-Abläufe nach ER-Standard sind
+integriert. Details zu Paket, Download,
 Versionierung und Freigabe stehen im [Release-Prozess](docs/RELEASE.md), der
 konkrete Realmedienablauf im [Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md).
 
