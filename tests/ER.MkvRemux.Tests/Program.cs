@@ -9,6 +9,27 @@ try
     MplsParserTests.Run();
     M2tsStreamParserTests.Run();
     PlaylistCandidateAnalyzerTests.Run();
+    var hashData = new byte[2 * 1024 * 1024 + 17];
+    new Random(42).NextBytes(hashData);
+    var hashProgress = new ProgressRecorder();
+    using (var input = new SlowMemoryStream(hashData))
+    {
+        var hash = IsoSourceAnalyzer.Hash(input, "Testlauf", hashProgress);
+        Assert(hash == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(hashData)),
+            "Fortschrittsmessung verändert den SHA-256-Wert nicht");
+    }
+    Assert(hashProgress.Updates.First().CompletedBytes == 0
+        && hashProgress.Updates.Last().CompletedBytes == hashData.Length
+        && hashProgress.Updates.All(update => update.TotalBytes == hashData.Length)
+        && hashProgress.Updates.Any(update => update.CompletedBytes > 0 && update.CompletedBytes < hashData.Length)
+        && hashProgress.Updates.Zip(hashProgress.Updates.Skip(1))
+            .All(pair => pair.First.CompletedBytes <= pair.Second.CompletedBytes),
+        "SHA-256-Fortschritt beginnt bei null, steigt und endet bei der Dateigröße");
+    var emptyProgress = new ProgressRecorder();
+    using (var empty = new MemoryStream())
+        IsoSourceAnalyzer.Hash(empty, "Leer", emptyProgress);
+    Assert(emptyProgress.Updates.Last().CompletedBytes == 0 && emptyProgress.Updates.Last().TotalBytes == 0,
+        "Leerer Stream meldet null Bytes ohne Division durch null");
     var bdmv = Path.Combine(root, "bdmv");
     Directory.CreateDirectory(bdmv);
     File.WriteAllText(Path.Combine(bdmv, "INDEX.BDMV"), "");
@@ -51,6 +72,18 @@ try
     Assert(valid.Clips.Count == 2 && valid.Chapters.Count == 2 && valid.M2tsReferences.Count == 3
         && content.M2tsFileAnalyses.Count == 3 && content.M2tsErrors.Count == 0,
         "Verzeichnisanalyse verknüpft MPLS und primäre sowie alternative M2TS-Clips");
+    var streamProgress = new ProgressRecorder();
+    var streamReport = new IsoAnalysisReport("synthetic.iso", "");
+    streamReport.PlaylistAnalyses.Add(valid);
+    streamReport.PlaylistAnalyses.Add(valid);
+    IsoSourceAnalyzer.AnalyzeReferencedStreams(
+        Directory.EnumerateFiles(Path.Combine(bdmv, "STREAM")),
+        path => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read),
+        streamReport, streamReport.FilesRead, streamProgress);
+    Assert(streamProgress.Updates.Count == 3
+        && streamProgress.Updates.Select(update => update.Description).Distinct().Count() == 3
+        && streamReport.M2tsFileAnalyses.Count == 3,
+        "M2TS-Fortschritt meldet jede eindeutige Datei nur einmal");
     Assert(content.PlaylistCandidateAssessments.Single(x => x.PlaylistFileName == "00001.MPLS").AudioVariantCount == 2
         && content.PlaylistCandidateAssessments.Single(x => x.PlaylistFileName == "00001.MPLS").SubtitleVariantCount == 2
         && content.M2tsFileAnalyses.All(x => x.Streams.Any(s => s.Width == 1920 && s.Height == 1080)),
@@ -66,6 +99,18 @@ try
     var complete = new DirectoryContentAnalyzer().Analyze(root);
     Assert(complete.Success && complete.PlaylistCandidateAssessments.Count == 1,
         "Vollständige Verzeichnisanalyse über Disc-Wurzel");
+    var fakeMuxer = Path.Combine(root, "mkvmerge.exe");
+    File.WriteAllText(fakeMuxer, "not executed");
+    var remuxer = new MkvMergeRemuxer();
+    var alreadyExists = Path.Combine(root, "existing.mkv");
+    File.WriteAllText(alreadyExists, "preserve");
+    Throws<IOException>(() => remuxer.RemuxAsync(complete, valid, [], [], alreadyExists, fakeMuxer).GetAwaiter().GetResult());
+    Assert(File.ReadAllText(alreadyExists) == "preserve", "Remux überschreibt keine vorhandene Zieldatei");
+    Throws<IOException>(() => remuxer.RemuxAsync(complete, valid, [], [], Path.Combine(bdmv, "output.mkv"), fakeMuxer).GetAwaiter().GetResult());
+    Assert(!File.Exists(Path.Combine(bdmv, "output.mkv")), "Remux schreibt nicht in die Verzeichnisquelle");
+    var missingTrack = valid.Clips[0].AudioStreams[0];
+    Throws<NotSupportedException>(() => remuxer.RemuxAsync(complete, valid, [missingTrack], [],
+        Path.Combine(Path.GetTempPath(), $"er-mkv-output-{Guid.NewGuid():N}.mkv"), fakeMuxer).GetAwaiter().GetResult());
     File.Delete(Path.Combine(bdmv, "STREAM", "00003.m2ts"));
     var incomplete = new DirectoryContentAnalyzer().Analyze(root);
     Assert(!incomplete.Success && incomplete.M2tsErrors.Count == 1
@@ -80,9 +125,13 @@ try
     var before = File.GetLastWriteTimeUtc(iso);
     var attributes = File.GetAttributes(iso);
     var isoAnalyzer = new IsoSourceAnalyzer();
-    var invalid = isoAnalyzer.Analyze(iso);
+    var invalidProgress = new ProgressRecorder();
+    var invalid = isoAnalyzer.Analyze(iso, invalidProgress);
     Assert(!invalid.Success && invalid.Error is not null && invalid.Error.Contains("UDF"),
         "Ungültige ISO mit nachvollziehbarem Fehler ablehnen");
+    Assert(invalidProgress.Updates.Any(update => update.Description == "ISO-Dateisystem prüfen")
+        && invalidProgress.Updates.Last().Description == "Analysebericht schreiben",
+        "Auch bei ungültiger ISO werden Prüfung und Fehlerbericht angezeigt");
     Assert(invalid.SourceUnchanged is null && invalid.FilesRead.SequenceEqual(new[] { iso })
         && File.GetLastWriteTimeUtc(iso) == before && File.GetAttributes(iso) == attributes,
         "Ungültige Quelle nur lesend öffnen und unverifizierte Änderung nicht behaupten");
@@ -141,4 +190,19 @@ static void Throws<T>(Action action) where T : Exception
     }
 
     throw new InvalidOperationException($"Erwartete Ausnahme: {typeof(T).Name}");
+}
+
+sealed class ProgressRecorder : IProgress<IsoAnalysisProgress>
+{
+    public List<IsoAnalysisProgress> Updates { get; } = [];
+    public void Report(IsoAnalysisProgress value) => Updates.Add(value);
+}
+
+sealed class SlowMemoryStream(byte[] data) : MemoryStream(data)
+{
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        Thread.Sleep(260);
+        return base.Read(buffer, offset, count);
+    }
 }

@@ -29,6 +29,10 @@ try {
         --disable-build-servers -p:UseSharedCompilation=false -p:Version=$assemblyVersion `
         -p:InformationalVersion=$Version -p:IncludeSourceRevisionInInformationalVersion=false -o $publish
     if ($LASTEXITCODE -ne 0) { throw 'GUI-Publish fehlgeschlagen.' }
+    Get-ChildItem -LiteralPath $publish -Filter '*.pdb' -File -Recurse | Remove-Item -Force
+    if (Get-ChildItem -LiteralPath $publish -Filter '*.pdb' -File -Recurse) {
+        throw 'Debugsymbole dürfen nicht im Releasepaket enthalten sein.'
+    }
     foreach ($file in @('ER.MkvRemux.Gui.exe', 'ER.MkvRemux.Gui.dll', 'ER.MkvRemux.Gui.runtimeconfig.json', 'hostfxr.dll')) {
         if (-not (Test-Path -LiteralPath (Join-Path $publish $file) -PathType Leaf)) {
             throw "Benötigte Paketdatei fehlt: $file"

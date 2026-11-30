@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux"
 schema_version: "1.0"
-version: "0.6.0"
-last_updated: "2026-11-29T18:58:57Z"
+version: "0.7.0"
+last_updated: "2026-11-30T18:48:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -14,17 +14,18 @@ status: "draft"
   <img src="assets/logo.png" alt="ER-MKV-Remux Neon-Logo: Disc wird in einen Videocontainer übertragen" width="256">
 </p>
 
-Geplant ist ein verlustfreier Blu-ray-Remuxer für bereits entschlüsselte
-Quellen: ISO, BDMV und physisches Laufwerk sollen nach MKV übertragen werden,
-ohne Video, Audio oder Untertitel zu konvertieren.
+ER-MKV-Remux ist ein Windows-Prototyp zur Analyse und zum Remux bereits
+entschlüsselter Blu-ray-Quellen nach MKV. Der Remux übernimmt ausgewählte
+Originalspuren ohne Neukodierung; ein vollständiger Formatvergleich und
+allgemeine Produktfreigabe stehen noch aus.
 
 ## Konzeptstand
 
-Ein Windows-Forms-Prototyp ermöglicht die manuelle Analyse und Auswahl für
+Ein Windows-Forms-Prototyp ermöglicht die manuelle Analyse und Auswahl fuer
 Testzwecke. CI sowie Nightly- und Stable-Abläufe nach ER-Standard sind
-integriert; das erste Nightly ist veröffentlicht. Details zu Paket, Download,
-Versionierung und Freigabe stehen im [Release-Prozess](docs/RELEASE.md), der
-konkrete Realmedienablauf im [Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md).
+integriert; Nightly-Pre-Releases wurden veröffentlicht. Details zu Paket,
+Download, Versionierung und Freigabe stehen im [Release-Prozess](docs/RELEASE.md),
+der konkrete Realmedienablauf im [Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md).
 
 Eine CLI prüft ausschließlich die Verzeichnisstruktur eines BDMV-Ordners oder
 einer gemounteten Disc. Sie listet Playlist-Dateinamen und zählt Playlist-,
@@ -47,6 +48,9 @@ Bei einem Fehler ist die Unverändertheit nicht automatisch nachgewiesen.
 Kann der Arbeitsordner nicht angelegt werden, wird der Fehler auf stderr
 ausgegeben; ein Bericht kann dann nicht erstellt werden. Ein fehlendes
 Quellverzeichnis wird nicht automatisch angelegt.
+Die GUI zeigt die beiden Prüfsummenläufe jeweils mit Byte- und
+Prozentfortschritt und benennt die übrigen Analyseschritte. Die Prozentzahl
+gilt nur für den jeweiligen Prüfsummenlauf, nicht für die Gesamtanalyse.
 
 Für ISO-Quellen werden die MPLS-Playlists zusätzlich auf PlayItems mit
 Clipreihenfolge und alternativen Winkeln, nominale Laufzeiten, Kapitelmarken
@@ -68,10 +72,9 @@ Video-SPS werden je Datei innerhalb der ersten 64 MiB gesucht, mit höchstens
 2 MiB Probenmaterial je Video-PID. Nicht verfügbare oder nicht unterstützte
 Eigenschaften bleiben leer und werden als Hinweis ausgewiesen. Eine begrenzte
 Probe beweist keine vollständige Streamintegrität oder Abspielbarkeit.
-M2TS-Dateien werden nicht extrahiert, entschlüsselt oder verändert. MPLS- und
+Bei der Analyse werden M2TS-Dateien nicht extrahiert, entschlüsselt oder verändert. MPLS- und
 M2TS-Angaben bleiben getrennte Quellen; Abweichungen werden nicht durch eine
-Heuristik aufgelöst. Es erfolgt keine automatische Hauptfilmauswahl,
-Extraktion oder Remuxing; die GUI erlaubt eine vorläufige Spurauswahl.
+Heuristik aufgelöst. Es erfolgt keine automatische Hauptfilmauswahl.
 SubPaths, MPLS-Erweiterungen und andere Streamreferenztypen als Typ 1
 werden nicht ausgewertet; unbekannte Audio-/Untertitelcodecs führen ebenfalls
 zu einem expliziten Fehler für die betreffende Playlist. Andere Playlists
@@ -139,6 +142,16 @@ Laufzeiten und Scanbegrenzungen stehen im
 Einzeldatenträger ist kein unabhängiger Parservergleich und begründet keine
 allgemeine Heuristik.
 
+Der Remuxprototyp verwendet ein separat installiertes `mkvmerge.exe` aus
+MKVToolNix. Er kopiert benötigte Dateien lesend in ein temporäres Verzeichnis
+neben dem Ziel und lässt mkvmerge die ausgewählte Playlist, Kapitel und
+gewählten Audio-/Untertitelspuren ohne Transcoding muxen. Die fertige Datei
+wird auf Video-/Spurzahlen, Kapitelanzahl und Laufzeit geprüft und nicht
+überschrieben. ISO und BDMV-Dateien werden nur lesend geöffnet. Unterstützt
+werden normale MPLS-Playlists mit M2TS-Clips; Stillstände, Zufallswiedergabe,
+alternative Winkel und wechselnde ausgewählte Spuren werden abgelehnt.
+MKVToolNix wird wegen seiner GPL-Lizenz nicht mitgeliefert.
+
 Der Prozess verändert die ISO nicht; Zugriff auf die Quelle und Schreibzugriff
 auf den benachbarten Arbeitsordner sind erforderlich. Ein UDF-Dateisystem und
 die grundlegende BDMV-Struktur sind Voraussetzung, andere ISO-Dateisysteme
@@ -204,14 +217,41 @@ Diese Umgebungsvariablen gelten für die aktuelle PowerShell-Sitzung. SDK und
 Arbeitsordner müssen bereits nutzbar sein; Verweise als Arbeitsordner werden
 von der ISO-Analyse abgelehnt. Die Build-Verzeichnisse bleiben im Arbeitsordner.
 
-Die GUI benötigt Windows und die .NET-Desktop-Runtime 10. ISO oder
-BDMV-Verzeichnis auswählen und die Analyse starten; anschließend eine
+Das veröffentlichte Windows-x64-Paket ist self-contained; eine separate
+.NET-Installation ist nicht erforderlich. Für lokale Builds werden ein stabiles
+.NET-10-SDK und die unten genannte Logging-Runtime benötigt. ISO oder
+BDMV-Verzeichnis auswählen und die Analyse starten. Für eine ISO den Button
+„ISO auswählen“ verwenden; für Verzeichnisse den BDMV-Ordner selbst oder
+die Disc-Wurzel mit direktem BDMV-Unterordner wählen. Anschließend eine
 Playlist und gewünschte Audio- und Untertitel-Deskriptoren ankreuzen sowie
 die Zieldatei auswählen. Keine Playlist oder Spur wird automatisch gewählt.
 Beim Wechsel der Playlist wird die Spurauswahl zurückgesetzt. Die Auswahl ist
-nicht persistent und startet keinen Remux; der entsprechende Button erklärt
-den Platzhalter. Deskriptoren sind keine garantierten durchgehend verfügbaren
-Spuren, insbesondere können sich PIDs zwischen Clips unterscheiden.
+nicht persistent. Ein separat installiertes `mkvmerge.exe` aus MKVToolNix
+über „mkvmerge auswählen“ angeben und „Remux starten“ wählen. Es erfolgt keine
+Neukodierung; nur ausgewählte Audio- und Untertitelspuren werden übernommen.
+Der Prototyp kopiert Playlist, Index, Clipinfos und referenzierte M2TS-Dateien
+lesend in ein temporäres Verzeichnis neben der Zieldatei. Dafür sind ausreichend
+Speicherplatz und Schreibrechte nötig. Nach Abschluss oder Fehler wird dieses
+Verzeichnis entfernt. Die Zieldatei wird nicht überschrieben; sie erscheint
+erst nach erfolgreichem Mux und einer Prüfung mit mkvmerge.
+
+Für den Remux muss die Analyse vollständig erfolgreich sein. Unterstützt
+werden normale Playlists ohne Stillstände oder alternative Winkel; ausgewählte
+Spuren müssen in jedem PlayItem mit derselben PID und denselben Eigenschaften
+vorhanden sein. Abweichungen werden abgelehnt, nicht geraten. Die Anwendung
+vergleicht Spurzahlen, Kapitelzahl und Laufzeit (Toleranz zwei Sekunden) mit
+dem Analyseergebnis. Fehler oder Warnungen von mkvmerge beenden den Lauf.
+Das Ziel darf nicht im Quellverzeichnis liegen. Ein Abbruch während des Remux
+ist im Prototyp nicht verfügbar; das Fenster bleibt bis zum Abschluss offen.
+MKVToolNix steht unter GPL Version 2 und wird nicht mitgeliefert.
+
+Ein realer Test mit der manuell gewählten Playlist `00007.mpls` erzeugte
+eine 835.951.380 Bytes große MKV mit H.264-Video, der ausgewählten
+DTS-HD-MA-Audiospur, dem ausgewählten PGS-Untertitel und einem Kapitel.
+MKVToolNix erkannte die Datei; ein VLC-Test mit Dummy-Ausgabe dekodierte
+das erste Bild. Die vollständige GUI-Bedienung sowie sichtbare und hörbare
+VLC-Wiedergabe wurden noch nicht geprüft. Einzelheiten stehen im
+[Übergabedokument](HANDOFF.md#remuxiteration-2026-11-30).
 
 Die Tabelle zeigt Zusammenfassungen; der Reiter „Alle Analysedaten (JSON)“
 enthält vollständige verfügbare Analyseergebnisse und Fehler. Eine
@@ -221,27 +261,28 @@ in `ER-MKV-Remux-Work`, nicht in die ISO selbst. BDMV-Analysen öffnen
 Quelldateien nur lesend und schreiben keinen Bericht in das Quellverzeichnis;
 anders als bei ISO erfolgt kein vollständiger Prüfsummenvergleich.
 Zugriffszeitstempel können durch Betriebssystem oder NAS verändert werden.
-Die GUI ist eine lokale Test- und Analyseoberfläche, kein Medienplayer.
+Die GUI ist eine lokale Testoberfläche, kein Medienplayer.
 
 Benötigt werden ein stabiles .NET-10-SDK und ASP.NET-Core-Runtime 10 für das
 `Microsoft.Extensions.Logging`-Konsolenlogging. `global.json` wählt ein
 stabiles 10.0-SDK und erlaubt neuere 10.0-Feature-Bands; Preview-SDKs sind
 ausgeschlossen. [.NET 10 ist die aktuelle unterstützte LTS-Version](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).
 
-## Noch nicht implementiert
+## Grenzen und offene Validierung
 
 Eine belastbare Einzelauswahl des Hauptfilms, vollständige Streamintegritäts-
-prüfung, wirksame Remux-Spurauswahl, Kapitelübernahme, MKV-Erzeugung,
-detaillierte Fortschrittsanzeige und Theme-Engine fehlen. Die Kandidatenliste ist nur eine Vorsortierung;
-Verlustfreiheit, Bitidentität und Kompatibilität mit VLC/MPC-HC sind nicht
-nachgewiesen. Es gibt keine Entschlüsselung oder Kopierschutzumgehung.
+prüfung, Abbruch, detaillierter Remuxfortschritt und Theme-Engine fehlen.
+Die Kandidatenliste ist nur eine Vorsortierung. Der Remux-Prototyp ist keine
+Produktfreigabe; ein formatbewusster Vergleich der Originalstreams und
+weitere Player- und Realmedienprüfungen stehen aus. Es gibt keine Entschlüsselung
+oder Kopierschutzumgehung.
 Der Lieferumfang und die weiteren Prüfungen stehen in der
 [Architektur](docs/arc42/README.md); der [Übergabestand](HANDOFF.md)
 beschreibt die nächste Windows-Iteration und die GitHub-Vorbereitung.
 
 ## Projektstatus
 
-Findungs- und Konzeptphase, kein Produktrelease. Die Veröffentlichung des
+Prototyp in Entwicklung, Nightly-Pre-Release und kein Produktrelease. Die Veröffentlichung des
 Projektstands als öffentliches GitHub-Repository unter der [MIT-Lizenz](LICENSE)
 wurde am 2026-11-29 freigegeben. Das private Projektwissen bleibt getrennt.
 Das Neon-Logo liegt als PNG und Windows-Programmsymbol unter `assets/`.

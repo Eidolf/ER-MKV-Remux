@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Architektur"
 schema_version: "1.0"
-version: "0.6.0"
-last_updated: "2026-11-29T18:58:57Z"
+version: "0.7.0"
+last_updated: "2026-11-30T18:48:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -12,13 +12,14 @@ status: "draft"
 
 ## 1. Ziele und Anforderungen
 
-Eine Anwendung soll den Hauptfilm einer bereits entschlüsselten Blu-ray-ISO,
-eines BDMV-Verzeichnisses oder eines physischen Laufwerks erkennen und
-ausgewählte Originalspuren und Kapitel ohne Transcoding in MKV übertragen.
-Mehrere Audio- und Untertitelspuren, Fortschritt und Fehlerprotokollierung
-sind vorgesehen. VLC und MPC-HC sind Zielplayer. Bitidentität ist nur soweit
-technisch möglich anzustreben: Container-Framing und für MKV notwendige
-Bitstream-Anpassungen sind getrennt von einer Neukodierung zu bewerten.
+Langfristiges Ziel ist, aus bereits entschlüsselten Blu-ray-Quellen
+ausgewählte Originalspuren und Kapitel ohne Transcoding in MKV zu übertragen.
+Der aktuelle Windows-Prototyp analysiert UDF-ISOs und BDMV-Verzeichnisse,
+zeigt Playlist-Empfehlungen und verlangt eine manuelle Titelauswahl. Eine
+Hauptfilmauswahl oder direkte Geräteerkennung existiert nicht. Bitidentität
+ist nur soweit technisch möglich anzustreben: Container-Framing und für MKV
+notwendige Bitstream-Anpassungen sind getrennt von einer Neukodierung zu
+bewerten.
 
 Nichtziele V1: Encoding jeglicher Art, MP4/AVI, Streaming, Menüexport, BD-J,
 Batch, UHD-Spezialfunktionen, Kopierschutzumgehung, AACS-/BD+-Entschlüsselung.
@@ -30,8 +31,8 @@ außerhalb des Supports. Stabile SDKs der 10.0-Reihe werden über `global.json`
 verwendet; Preview-SDKs sind ausgeschlossen.
 Quellen müssen für V1 bereits entschlüsselt sein. Die Anwendung darf keine
 Annahme treffen, dass dies für zukünftige Quellen dauerhaft gilt. Das Projekt
-steht unter MIT. Der GUI-Prototyp verwendet Windows Forms unter Windows;
-weitere Zielplattformen und das Remux-Backend sind offen. Nutzungsrechte,
+steht unter MIT. Der GUI-Prototyp verwendet Windows Forms unter Windows und
+startet mkvmerge als externes Remux-Backend; weitere Zielplattformen sind offen. Nutzungsrechte,
 Sicherheitsstand, Wartbarkeit und Lizenz kompatibler Abhängigkeiten sind vor
 deren Wahl zu prüfen.
 
@@ -40,12 +41,12 @@ deren Wahl zu prüfen.
 - **Domain:** Quelltyp und Ergebnis der Strukturprüfung.
 - **Application:** Analysevertrag sowie vorbereitende Verträge für
   Inhaltszugriff und MKV-Ausgabe; keine Muxerimplementierung.
-- **Infrastructure:** BDMV-Strukturerkennung, lesender UDF-ISO-Zugriff sowie
-  begrenzte MPLS- und M2TS-Metadatenanalyse.
+- **Infrastructure:** BDMV-Strukturerkennung, lesender UDF-ISO-Zugriff,
+  begrenzte MPLS-/M2TS-Metadatenanalyse und mkvmerge-Remuxprototyp.
 - **CLI:** vorläufiger Einstieg, Diagnose über Microsoft.Extensions.Logging.
   Ein physisches Laufwerk muss vom OS gemountet sein.
 - **GUI:** lokaler Windows-Forms-Prototyp für Analyse, manuelle Playlist- und
-  Deskriptorauswahl sowie die Vorbereitung eines Zielpfads; kein Remux-Backend.
+  Spurauswahl, Zielpfad und Remuxstart.
 - **Tests:** eigenständig ausführbare, synthetische Struktur-, Playlist- und Fehlerfälle.
 
 Die aktuelle Prüfung verlangt `index.bdmv`, `MovieObject.bdmv` sowie die
@@ -103,8 +104,8 @@ Vorsortierung, keine Hauptfilmentscheidung.
 
 ## Einordnung und nächste Iteration
 
-Der Stand ist ein Struktur-Prototyp in der Findungs- und Konzeptphase, kein
-Remuxer. Die ISO-Analyse verwendet DiscUtils.Udf 0.16.13 (MIT, .NET Standard
+Der Stand ist ein Remuxprototyp in der Findungs- und Konzeptphase, kein
+Produktrelease. Die ISO-Analyse verwendet DiscUtils.Udf 0.16.13 (MIT, .NET Standard
 2.0); die veröffentlichte Version stammt von 2021. Wartung und Sicherheit
 dieser Abhängigkeit sowie die Eignung für weitere Medien bleiben vor einer
 Produktfreigabe gesondert zu prüfen. Es wird kein Hauptfilm anhand von
@@ -118,13 +119,18 @@ muss auf weiteren Discs und Varianten geprüft werden; die endgültige
 Hauptfilmauswahl bleibt offen. Die konkreten Übergabeschritte stehen
 im [Übergabedokument](../../HANDOFF.md).
 
-[libbluray](https://www.videolan.org/developers/libbluray.html) nennt
-Playlist-Parsing und LGPL als Eigenschaften; [mkvmerge](https://mkvtoolnix.download/doc/mkvmerge.html)
-beschreibt das Muxen ausgewählter Spuren und das Lesen von Kapiteln aus
-unverschlüsselten Blu-ray-Playlists. Das sind Untersuchungskandidaten, keine
-getestete Lösung oder Abhängigkeitsentscheidung. Eignung für Clip-Zusammenbau,
-alle benötigten Formate, Fortschritt, Verteilung, Lizenzen und unveränderte
-Streams muss gesondert nachgewiesen werden.
+Der Prototyp verwendet [mkvmerge](https://mkvtoolnix.download/doc/mkvmerge.html)
+als separat gestartetes Werkzeug statt eines eigenen Muxers. Es liest
+unverschlüsselte MPLS-Playlists und Kapitel, übernimmt ausgewählte Streams
+ohne Neukodierung und kann das Ergebnis identifizieren. MKVToolNix ist GPL
+Version 2 und wird nicht verteilt; Benutzer stellen `mkvmerge.exe` selbst
+bereit. Die Abhängigkeit ist keine Aussage über beliebige Medienformate oder
+eine Produktfreigabe. Ein formatbewusster Streamvergleich bleibt offen.
+Ein realer Backend-Remux wurde mit einer kurzen Playlist der Test-ISO
+erzeugt und von MKVToolNix erkannt. VLC dekodierte bei Dummy-Ausgabe das
+erste Bild; sichtbare und hörbare Wiedergabe sowie ein interaktiver
+GUI-Gesamtdurchlauf sind nicht geprüft. Details:
+[Übergabedokument](../../HANDOFF.md#remuxiteration-2026-11-30).
 
 ## 4. Laufzeit und Erweiterungspunkt
 
@@ -136,16 +142,22 @@ Kandidatenbewertung wie die ISO-Analyse und öffnet Quelldateien nur lesend.
 Sie schreibt keinen Bericht und führt keinen vollständigen Prüfsummenvergleich
 durch. Fehlerhafte Playlists bleiben neben erfolgreichen sichtbar; ein
 unvollständiger Lauf wird nicht als erfolgreich dargestellt. ISO-Berichte enthalten
-zusätzlich Playlist-Kandidatenbewertungen; es erfolgen keine Extraktionen und
-vorhandene Berichte werden nicht überschrieben.
+zusätzlich Playlist-Kandidatenbewertungen; bei der Analyse erfolgen keine
+Extraktionen und vorhandene Berichte werden nicht überschrieben.
 
-Geplant: Quelle öffnen → Playlist-/Clip-Metadaten analysieren → Hauptfilm
-vorschlagen → Benutzer wählt Spuren → Kapitel und gewählte Streams kopieren
-→ MKV fertigstellen. Abbruch, Fehler, Teiloutput und Fortschritt müssen vor
-Implementierung spezifiziert werden; fehlgeschlagene Läufe dürfen keinen
-erfolgreichen Abschluss vortäuschen.
+Remux: Benutzer wählt Playlist und Spuren → referenzierte Dateien werden lesend
+in ein temporäres Verzeichnis neben dem Ziel kopiert → mkvmerge identifiziert
+Spuren anhand ihrer PIDs und muxt → mkvmerge prüft Spurzahlen, Kapitelzahl und
+Laufzeit → die MKV wird ohne Überschreiben an den Zielpfad verschoben.
+Fehler und mkvmerge-Warnungen brechen den Lauf ab. Leere Playlists,
+Stillstände, alternative Winkel, andere Clips als M2TS sowie über PlayItems
+wechselnde ausgewählte Spuren werden abgelehnt. Kein Abbruch während des
+Remux; temporärer Platzbedarf mindestens entsprechend den Quelldateien.
+Quell- und Zielverzeichnis dürfen keine Verweise enthalten; das Ziel darf
+nicht innerhalb einer Verzeichnisquelle liegen.
 
-`ISourceContentProvider` öffnet künftig eine explizit freizugebende
+`ISourceContentProvider` ist ein vorbereitender Vertrag und wird im aktuellen
+GUI-/Remuxpfad nicht verwendet. Er öffnet künftig eine explizit freizugebende
 `ISourceContentSession`, deren `OpenReadAsync` Inhaltsstreams liefert und
 deren Lebensdauer über `IAsyncDisposable` begrenzt ist. Provider können später
 auch anders geschützte Inhalte bereitstellen; Schlüssel oder
@@ -155,17 +167,29 @@ Pfadvalidierung, Schutzstatus, Fehler, Berechtigungen und tatsächliche
 Backend-Anforderungen festgelegt und getestet werden. V1 darf geschützte oder
 nicht lesbare Inhalte nicht als erfolgreich verarbeitet ausgeben.
 
-`IMkvRemuxer` und `RemuxRequest` sind Platzhalter für die künftige
-Orchestrierung, kein zugesagtes vollständiges Medienmodell. Die konkrete
-Backend-Schnittstelle muss Streamidentität, Playlists/Seamless Branching,
-Zeitstempel, Kapitel, Mehrfachspuren und Containerkompatibilität abdecken.
-Kein Transcoding-Fallback.
+Der aktuelle `MkvMergeRemuxer` implementiert den Remux direkt im
+Infrastructure-Projekt und wird von der GUI aufgerufen. `IMkvRemuxer` und
+`RemuxRequest` sind weiterhin vorbereitende Verträge, nicht der ausführende
+Pfad. Der Prototyp kopiert Playlist, Index, CLPI und referenzierte M2TS-Dateien
+lesend in einen Scratch-Ordner neben dem Ziel und startet separat
+bereitgestelltes `mkvmerge.exe` ohne Shell. Gewählte Streams werden über PIDs
+zugeordnet, Kapitel und ausgewählte Audio-/Untertitelspuren ohne Neukodierung
+übernommen. Nicht unterstützte Playlists oder mkvmerge-Warnungen brechen ab;
+Spuren, Kapitelzahl und Laufzeit werden vor dem nicht überschreibenden
+Verschieben zum Ziel geprüft. Ein Transcoding-Fallback existiert nicht.
+
+Die Windows-Forms-`MainForm` verbindet ISO-/BDMV-Auswahl, Analysefortschritt,
+Playlisttabelle mit Empfehlung und Caveats, Detail-/JSON-Ansicht,
+Audio-/Untertitelauswahl, Zielpfad und Remuxaktionen. Während Analyse oder
+Remux werden betroffene Bedienelemente gesperrt; Fehler erscheinen im Status
+und Dialog. Der Analysefortschritt zeigt beide vollständigen SHA-256-Läufe.
+Der Remux zeigt einen unbestimmten Aktivitätsbalken, keinen Prozentfortschritt.
 
 ## 5. Verteilung und Querschnitt
 
-Aktuell lokale .NET-CLI und Windows-Forms-GUI; Installationspakete und weitere
-unterstützte Betriebssysteme sind offen. Es sind keine externen Medienwerkzeuge oder eigene
-Netzwerkprotokolle implementiert; Netzwerkpfade werden über das Betriebssystem
+Aktuell lokale .NET-CLI und Windows-Forms-GUI; weitere unterstützte
+Betriebssysteme sind offen. Für den Remux wird ein externes mkvmerge benötigt;
+eigene Netzwerkprotokolle sind nicht implementiert; Netzwerkpfade werden über das Betriebssystem
 gelesen. Die CLI schreibt Fehler nach stderr; ISO-Berichte können Pfade und
 Fehlerdetails enthalten und liegen ausschließlich im Arbeitsordner.
 
@@ -179,13 +203,13 @@ Testprototyp implementiert ausdrücklich keine Theme-Engine.
 Schichten und Content-Provider sind ein Entwurf, kein Beweis der Eignung für
 jedes Medium. Nach dem ER-Release-Standard ist CalVer `YYYY.M.PATCH` das
 Default; Git-Tags `v<VERSION>`, Nightlies mit UTC-Zeitstempel und nur Stable
-als Grundlage für die nächste Version. Ein erstes Nightly-Pre-Release ist
+als Grundlage für die nächste Version. Nightly-Pre-Releases sind
 veröffentlicht; ein Stable-Release steht aus.
 Die öffentliche Repositoryveröffentlichung unter MIT ist freigegeben;
 eine Produktreleasefreigabe steht aus. Der Windows-Releaseprozess,
 die Abgrenzung von Nightly und Stable sowie die Paketstruktur sind im
-[Release-Prozess](../RELEASE.md) beschrieben. Die Workflows sind integriert;
-CI und erster Nightly-Lauf auf GitHub waren erfolgreich.
+[Release-Prozess](../RELEASE.md) beschrieben. Die Workflows sind integriert; CI und Nightly-Läufe auf GitHub waren
+erfolgreich.
 
 ## 7. Qualität, Risiken und Abnahme
 
@@ -207,6 +231,13 @@ nicht mit einem zweiten Parser verglichen. SHA-256, Größe, Änderungsdatum
 und Attribute der ISO stimmten vor und nach diesem Lauf überein; Details und
 Playlist-Laufzeiten stehen im
 [Übergabedokument](../../HANDOFF.md#M2TS-Validierung-mit-der-Test-ISO).
+Der echte Remuxpfad wurde zusätzlich mit einer kurzen Playlist der Test-ISO
+ausgeführt. Das Ergebnis enthält Video, die ausgewählten Audio-/Untertitel-
+Spuren und ein Kapitel; `mkvmerge -J` und `mkvinfo` erkennen die MKV. Ein
+VLC-Dummy-Ausgabetest dekodierte das erste Bild, ersetzt aber keine sichtbare
+und hörbare Wiedergabe. Vollständiger GUI-Klickablauf, MediaInfo und
+formatbewusster Streamvergleich sind offen. Details:
+[Übergabedokument](../../HANDOFF.md#remuxiteration-2026-11-30).
 Die Kandidatenauswertung wird zusätzlich synthetisch auf Mehrfachkandidaten,
 kurze Titel, fehlende Video-Streams, wiederholte Clips und unvollständige
 Referenzen geprüft. Die einzelne Test-ISO dient nur dem Integrationsnachweis
@@ -264,6 +295,6 @@ nicht erfüllt.
 BDMV: Blu-ray-Verzeichnisstruktur; MPLS: Playlist; CLPI: Clip-Information;
 M2TS: Transportstream; Remux: Übernahme in einen anderen Container ohne
 Neukodierung. Offen: Zielbetriebssysteme, ISO-Mounting, Laufwerkserkennung,
-vollständige Playlist-Unterstützung und Muxer, verlässliche
+vollständige Playlist-Unterstützung und produktive Backendfreigabe, verlässliche
 Hauptfilmauswahl, Theme-Implementierung, Testmedien,
 künftige KI-Freigaben.

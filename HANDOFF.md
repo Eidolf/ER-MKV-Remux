@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Übergabe Linux zu Windows"
 schema_version: "1.0"
-version: "0.6.0"
-last_updated: "2026-11-29T18:58:57Z"
+version: "0.7.0"
+last_updated: "2026-11-30T18:48:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -10,7 +10,79 @@ status: "draft"
 
 # Übergabe Linux zu Windows
 
-## Stand
+## Remuxiteration 2026-11-30
+
+Der nachfolgende historische Übergabestand beschreibt die Analysephase.
+Inzwischen ist ein experimenteller Remuxpfad mit externem mkvmerge und
+manueller Spurauswahl ergänzt. Build und synthetische Tests bestanden; die
+GUI startete mit einem Fenster. Der vollständige interaktive GUI-Ablauf
+wurde nicht geprüft.
+
+Mit der vorhandenen Test-ISO wurde über einen Integrationstest des echten
+Backends die Playlist `00007.mpls` manuell ausgewählt; sie ist nicht die
+empfohlene Hauptfilmkandidatin. Die MKV liegt im freigegebenen
+`ER-MKV-Remux-Work`-Ordner und enthält:
+
+| Merkmal | Ergebnis |
+| --- | --- |
+| Größe | 835.951.380 Bytes |
+| Laufzeit | 00:11:30,699; MPLS nominal 00:11:30,690 |
+| Video | H.264/AVC, 1920×1080, 24000/1001 fps, Quell-PID `0x1011` |
+| Audio | ausgewählt: DTS-HD Master Audio, Englisch, Stereo, 48 kHz, PID `0x1100` |
+| Untertitel | ausgewählt: HDMV PGS, Deutsch, PID `0x1200` |
+| Kapitel | 1, ab 00:00:00 |
+
+`mkvmerge -J` und `mkvinfo` aus MKVToolNix 104.0 erkannten die erzeugte
+Datei; beim Muxen gab es keine mkvmerge-Warnung. Ein 12-Sekunden-Test mit
+VLC 3.0.24 und Dummy-Video-/Audioausgabe endete mit Exitcode 0; das Protokoll
+belegt MKV-Demuxing, H.264- und PGS-Dekoder sowie das erste dekodierte Bild.
+Die Hardwaredekodierung fiel auf Software zurück, verspätete Bilder wurden
+verworfen. Sichtbare und hörbare Wiedergabe sowie Audio-Dekodierung sind
+damit nicht nachgewiesen. Ein formatbewusster Vergleich der elementaren
+Streams steht ebenfalls aus. Ein künstlich gekürzter Clip wurde wegen
+abweichender Laufzeit abgelehnt und das Teilergebnis entfernt.
+
+Nach dem letzten ISO-Quelllesen, während mkvmerge noch die MKV erzeugte,
+begann ein vollständiger SHA-256-Lauf. Sein Ergebnis entspricht dem früher
+dokumentierten SHA-256 der ISO:
+`F953B59C24327FA32EC71EC5B584D2F4F4AC811EFE62C54C12E999CC278098BF`.
+Die Größe betrug vor dem Remux und vor sowie nach diesem Hashlauf
+24.547.098.624 Bytes, das Änderungsdatum `2026-11-28T21:37:09.6978381Z`
+und das Attribut `Archive`. Ein unmittelbar vor dem Remux abgeschlossener
+vollständiger Hashlauf wurde nicht durchgeführt; als Vergleich dient der
+früher dokumentierte Analysewert.
+
+Die Bedienung über die GUI und die sichtbare/hörbare Wiedergabe müssen
+interaktiv nachgeprüft werden; die Akzeptanz ist noch nicht vollständig
+belegt. Die weiteren Einschränkungen stehen im [README](README.md).
+
+## Releasebereitschaft und offene Punkte
+
+Der Release-Workflow erzeugt unter Windows x64 ein self-contained GUI-ZIP
+mit Versionsdatei, Paket-README, Projekt- und Abhängigkeitslizenzen sowie
+SHA-256-Datei. Der Workflow baut, führt das Anwendungstestprogramm und
+Versionsberechnungstests aus und bricht bei Fehlern ab. Nightlies beziehen
+ihre Basis ausschließlich aus Stable-Tags, sind Pre-Releases und dürfen
+GitHub-`latest` nicht setzen; nur Stable darf `latest` setzen.
+
+Der vollständige GUI-Klickablauf vom ISO-Auswählen bis zum MKV-Ergebnis,
+sichtbare/hörbare VLC-Wiedergabe und unabhängige MediaInfo-Prüfung sind nicht
+durchgeführt. Ebenfalls offen sind ein formatbewusster Vergleich der
+elementaren Streams, weitere reale Discs/Playlistvarianten und die vollständige
+Streamintegritätsprüfung. Die manuell getestete kurze Playlist `00007.mpls`
+ist kein Nachweis der empfohlenen Hauptfilmplaylist oder allgemeiner
+Playlistkompatibilität. MKVToolNix muss separat bereitgestellt werden; die
+GUI kann den Remux nicht abbrechen und zeigt dabei keinen detaillierten
+Prozentfortschritt.
+
+Release-Abnahme: den aktuellen Nightly-Testplan aus einem heruntergeladenen
+Paket vollständig ausführen, Ergebnisse und bekannte Einschränkungen
+dokumentieren und `latest`/Stable-Tags kontrollieren. Diese offenen
+Produktabnahmen hindern die Veröffentlichung eines klar als Prototyp
+gekennzeichneten Nightly nicht, verhindern aber eine Stable- oder
+Produktfreigabe.
+
+## Historischer Stand vor der Remuxiteration
 
 Findungs- und Konzeptphase, kein Stable-Produktrelease. Die GUI analysiert ISO-
 und BDMV-Quellen und bietet eine unverbindliche Playlist- und Spurauswahl;

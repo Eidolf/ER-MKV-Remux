@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Release-Prozess"
 schema_version: "1.0"
-version: "0.1.0"
-last_updated: "2026-11-29T23:35:00Z"
+version: "0.2.0"
+last_updated: "2026-11-30T18:48:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -62,7 +62,9 @@ Das ZIP enthält im Wurzelverzeichnis `ER.MkvRemux.Gui.exe`,
 `VERSION.txt`, `README.txt`, `LICENSE` und Lizenzhinweise unter `licenses`.
 Das Paket ist self-contained für
 Windows x64; weder .NET-SDK noch Desktop-Runtime müssen separat installiert
-werden. Es wird nicht signiert. Auf der GitHub-Seite **Releases** das
+werden. PDB-Debugsymbole, Tests und CLI-Entwicklungsartefakte sind nicht
+enthalten. `mkvmerge.exe` aus MKVToolNix ist nicht enthalten und wird für den
+Remux separat benötigt. Das Paket wird nicht signiert. Auf der GitHub-Seite **Releases** das
 gewünschte Nightly öffnen, ZIP und SHA-256-Datei herunterladen und vergleichen:
 
 ```powershell
@@ -92,15 +94,18 @@ keinen Tag. Paket-Restore benötigt Netzwerkzugriff.
 
 Am 2026-11-30 wurde der Ablauf unter Windows mit .NET SDK 10.0.404 lokal
 ausgeführt: Build und Tests bestanden; ZIP-Prüfsumme, Paketinhalt und
-Versionsmetadaten stimmten. Die GUI startete aus dem entpackten Paket ohne
-gesetztes `DOTNET_ROOT`. Das war kein GitHub-Lauf und kein Realmedientest.
+Versionsmetadaten stimmten. Die PDB-Debugsymbole werden beim Paketieren
+entfernt und geprüft. Die GUI startete aus dem entpackten Paket ohne gesetztes
+`DOTNET_ROOT`. Das war kein GitHub-Lauf und kein Realmedientest.
 
-Das erste GitHub-Nightly
+Die ersten beiden GitHub-Nightlies
 [`v2026.11.1-nightly.20261130.0051.46331318954.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.0051.46331318954.1)
-wurde am 2026-11-30 erfolgreich gebaut und als Pre-Release veröffentlicht.
-Der Download wurde per SHA-256 geprüft und die entpackte GUI gestartet;
-ein Stable-`latest` existierte nicht. Der GUI-Test mit der realen ISO steht
-noch aus.
+und
+[`v2026.11.1-nightly.20261130.1137.46411065632.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.1137.46411065632.1)
+wurden am 2026-11-30 erfolgreich als Pre-Releases erstellt. Beide basieren
+auf dem damaligen Analyseprototyp ohne Remux-Implementierung; `latest` blieb
+unverändert. Das vorliegende Remux-Nightly wird nach dem erfolgreichen
+Build-/Testlauf separat dokumentiert.
 
 ## Fehler und Wiederherstellung
 

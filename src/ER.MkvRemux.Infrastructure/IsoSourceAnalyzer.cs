@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using DiscUtils.Udf;
@@ -6,7 +7,7 @@ namespace ER.MkvRemux.Infrastructure;
 
 public sealed class IsoSourceAnalyzer
 {
-    public IsoAnalysisReport Analyze(string sourcePath)
+    public IsoAnalysisReport Analyze(string sourcePath, IProgress<IsoAnalysisProgress>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         var source = Path.GetFullPath(sourcePath);
@@ -38,11 +39,13 @@ public sealed class IsoSourceAnalyzer
             report.LastWriteTimeBeforeUtc = before.LastWriteTimeUtc;
             report.AttributesBefore = before.Attributes.ToString();
 
+            progress?.Report(new IsoAnalysisProgress("ISO-Dateisystem prüfen"));
             if (!UdfReader.Detect(input))
                 throw new InvalidDataException("Kein unterstütztes UDF-Dateisystem in der ISO erkannt.");
             input.Position = 0;
-            report.Sha256Before = Hash(input);
+            report.Sha256Before = Hash(input, "SHA-256 vor der Analyse (1/2)", progress);
             input.Position = 0;
+            progress?.Report(new IsoAnalysisProgress("Blu-ray-Struktur prüfen"));
             using (var udf = new UdfReader(input))
             {
                 report.FileSystem = "UDF";
@@ -61,8 +64,10 @@ public sealed class IsoSourceAnalyzer
                     .ToArray();
                 report.PlaylistCandidates = playlistPaths.Select(Name).ToArray();
                 var parser = new MplsParser();
-                foreach (var path in playlistPaths)
+                for (var index = 0; index < playlistPaths.Length; index++)
                 {
+                    var path = playlistPaths[index];
+                    progress?.Report(new IsoAnalysisProgress($"Playlist {index + 1}/{playlistPaths.Length}: {Name(path)}"));
                     try
                     {
                         using var mpls = udf.OpenFile(path, FileMode.Open, FileAccess.Read);
@@ -79,7 +84,8 @@ public sealed class IsoSourceAnalyzer
                 AnalyzeReferencedStreams(
                     udf.GetFiles(stream),
                     path => udf.OpenFile(path, FileMode.Open, FileAccess.Read),
-                    report, report.FilesReadInsideIso);
+                    report, report.FilesReadInsideIso, progress);
+                progress?.Report(new IsoAnalysisProgress("Playlist-Empfehlungen bewerten"));
                 report.PlaylistCandidateAssessments.AddRange(
                     new PlaylistCandidateAnalyzer().Analyze(report));
                 report.DirectoriesInspected.Add(clipInfo);
@@ -88,7 +94,7 @@ public sealed class IsoSourceAnalyzer
             }
 
             input.Position = 0;
-            report.Sha256After = Hash(input);
+            report.Sha256After = Hash(input, "SHA-256 nach der Analyse (2/2)", progress);
             var after = new FileInfo(source);
             after.Refresh();
             report.LastWriteTimeAfterUtc = after.LastWriteTimeUtc;
@@ -109,6 +115,7 @@ public sealed class IsoSourceAnalyzer
             report.Error = ex.ToString();
         }
 
+        progress?.Report(new IsoAnalysisProgress("Analysebericht schreiben"));
         JsonSerializer.Serialize(output, report, new JsonSerializerOptions { WriteIndented = true });
         output.Flush();
         return report;
@@ -137,7 +144,7 @@ public sealed class IsoSourceAnalyzer
 
     internal static void AnalyzeReferencedStreams(
         IEnumerable<string> streamFiles, Func<string, Stream> openRead,
-        IsoAnalysisReport report, List<string> filesRead)
+        IsoAnalysisReport report, List<string> filesRead, IProgress<IsoAnalysisProgress>? progress = null)
     {
         var files = streamFiles.ToArray();
         var parser = new M2tsStreamParser();
@@ -188,6 +195,7 @@ public sealed class IsoSourceAnalyzer
                 if (!attempted.Add(streamPath))
                     return;
 
+                progress?.Report(new IsoAnalysisProgress($"M2TS-Datei untersuchen: {Name(streamPath)} ({attempted.Count} eindeutig)"));
                 try
                 {
                     using var m2ts = openRead(streamPath);
@@ -206,16 +214,31 @@ public sealed class IsoSourceAnalyzer
         report.M2tsFileAnalyses.AddRange(analyses.Values.OrderBy(analysis => analysis.FileName, StringComparer.OrdinalIgnoreCase));
     }
 
-    private static string Hash(Stream input)
+    internal static string Hash(Stream input, string description, IProgress<IsoAnalysisProgress>? progress)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[1024 * 1024];
+        var total = input.Length - input.Position;
+        long processed = 0;
+        var timer = Stopwatch.StartNew();
+        progress?.Report(new IsoAnalysisProgress(description, 0, total));
         int read;
         while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+        {
             hash.AppendData(buffer, 0, read);
+            processed += read;
+            if (progress is not null && timer.ElapsedMilliseconds >= 250)
+            {
+                progress.Report(new IsoAnalysisProgress(description, processed, total));
+                timer.Restart();
+            }
+        }
+        progress?.Report(new IsoAnalysisProgress(description, processed, total));
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 }
+
+public sealed record IsoAnalysisProgress(string Description, long? CompletedBytes = null, long? TotalBytes = null);
 
 public sealed class IsoAnalysisReport(string sourcePath, string reportPath)
 {
