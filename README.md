@@ -22,7 +22,7 @@ ohne Video, Audio oder Untertitel zu konvertieren.
 
 Ein Windows-Forms-Prototyp ermöglicht die manuelle Analyse und Auswahl für
 Testzwecke. CI sowie Nightly- und Stable-Abläufe nach ER-Standard sind
-integriert. Details zu Paket, Download,
+integriert; das erste Nightly ist veröffentlicht. Details zu Paket, Download,
 Versionierung und Freigabe stehen im [Release-Prozess](docs/RELEASE.md), der
 konkrete Realmedienablauf im [Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md).
 

@@ -12,13 +12,13 @@ status: "draft"
 
 ## Stand
 
-Findungs- und Konzeptphase, kein bestätigtes Release. Die GUI analysiert ISO-
+Findungs- und Konzeptphase, kein Stable-Produktrelease. Die GUI analysiert ISO-
 und BDMV-Quellen und bietet eine unverbindliche Playlist- und Spurauswahl;
-Remux ist nicht implementiert. Die vorbereiteten Windows-Workflows und der
+Remux ist nicht implementiert. Die Windows-Workflows und der
 erste Realmedien-Testplan stehen in [Release-Prozess](docs/RELEASE.md) und
-[Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md); der erste CI-Lauf auf GitHub war
-erfolgreich. Die .NET-10-CLI erkennt grundlegende
-BDMV-Verzeichnisstrukturen und listet Playlist-Dateinamen als ungeprüfte
+[Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md); CI und erstes Nightly waren
+erfolgreich, der GUI-Test mit der realen ISO steht aus. Die .NET-10-CLI
+erkennt grundlegende BDMV-Verzeichnisstrukturen und listet Playlist-Dateinamen als ungeprüfte
 Kandidaten. Nur bei UDF-ISO-Quellen werden MPLS-Metadaten zusätzlich lesend
 ausgewertet: nominale Dauer, Clipkette und Winkel, Kapitelmarken sowie Audio-
 und Untertitelangaben je PlayItem. Referenzierte M2TS-Dateien werden je
@@ -279,7 +279,7 @@ Weitere Details und Releasevorgaben: [Architektur](docs/arc42/README.md).
 Der initiale Projektcommit ist `758fcd5`. Der Projektstand wird mit Freigabe
 vom 2026-11-29 öffentlich unter [MIT](LICENSE) bereitgestellt. Die private
 KnowledgeBase gehört nicht zu diesem Repository und wird separat gepflegt.
-Es gibt keine Produktreleases oder Release-Tags.
+Es gibt ein Nightly-Pre-Release, aber noch kein Stable-Produktrelease.
 
 Vor einem Commit oder Upload den aktuellen Status mit
 `git status --short --untracked-files=all` prüfen.

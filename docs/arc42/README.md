@@ -179,12 +179,13 @@ Testprototyp implementiert ausdrücklich keine Theme-Engine.
 Schichten und Content-Provider sind ein Entwurf, kein Beweis der Eignung für
 jedes Medium. Nach dem ER-Release-Standard ist CalVer `YYYY.M.PATCH` das
 Default; Git-Tags `v<VERSION>`, Nightlies mit UTC-Zeitstempel und nur Stable
-als Grundlage für die nächste Version. Kein Tag und kein Release erstellt.
+als Grundlage für die nächste Version. Ein erstes Nightly-Pre-Release ist
+veröffentlicht; ein Stable-Release steht aus.
 Die öffentliche Repositoryveröffentlichung unter MIT ist freigegeben;
-eine Produktreleasefreigabe steht aus. Der vorbereitete Windows-Releaseprozess,
+eine Produktreleasefreigabe steht aus. Der Windows-Releaseprozess,
 die Abgrenzung von Nightly und Stable sowie die Paketstruktur sind im
 [Release-Prozess](../RELEASE.md) beschrieben. Die Workflows sind integriert;
-der erste CI-Lauf auf GitHub war erfolgreich.
+CI und erster Nightly-Lauf auf GitHub waren erfolgreich.
 
 ## 7. Qualität, Risiken und Abnahme
 

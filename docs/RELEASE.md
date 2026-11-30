@@ -95,6 +95,13 @@ ausgeführt: Build und Tests bestanden; ZIP-Prüfsumme, Paketinhalt und
 Versionsmetadaten stimmten. Die GUI startete aus dem entpackten Paket ohne
 gesetztes `DOTNET_ROOT`. Das war kein GitHub-Lauf und kein Realmedientest.
 
+Das erste GitHub-Nightly
+[`v2026.11.1-nightly.20261130.0051.46331318954.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.0051.46331318954.1)
+wurde am 2026-11-30 erfolgreich gebaut und als Pre-Release veröffentlicht.
+Der Download wurde per SHA-256 geprüft und die entpackte GUI gestartet;
+ein Stable-`latest` existierte nicht. Der GUI-Test mit der realen ISO steht
+noch aus.
+
 ## Fehler und Wiederherstellung
 
 Ein Fehler vor dem Push des Tags erzeugt kein Release. Ist der Tag bereits

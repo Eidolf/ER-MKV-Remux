@@ -58,4 +58,4 @@ status: "draft"
 - Alle Projekte auf .NET 10 LTS umgestellt; SDK-Previewversionen ausgeschlossen.
 - Typische ISO-, MKV- und M2TS-Mediendateien werden von Git ignoriert.
 
-Es wurde noch kein Release erstellt.
+Das erste Nightly-Pre-Release wurde veröffentlicht; ein Stable-Release steht aus.
