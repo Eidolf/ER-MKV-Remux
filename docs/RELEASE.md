@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Release-Prozess"
 schema_version: "1.0"
-version: "0.3.0"
-last_updated: "2026-11-30T19:24:00Z"
+version: "0.6.0"
+last_updated: "2026-11-30T23:55:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -42,6 +42,37 @@ führt zum Fehler statt zu einer rückwärts laufenden Version.
   und den Commit prüfen, insbesondere den [Testplan](NIGHTLY-TESTPLAN.md)
   durchführen; der Workflow führt keinen Realmedientest aus.
 
+## Stable-Abnahme
+
+Der erste Stable wird erst gestartet, wenn die Muss-Punkte im
+[Stable-Readiness-Review](STABLE-READINESS.md#muss-vor-stable) erfüllt und
+im Übergabedokument festgehalten sind:
+
+1. Der aktuelle Stand ist committet, auf `main` integriert und als Nightly
+   veröffentlicht.
+2. Dieses Nightly wurde gemäß [Testplan](NIGHTLY-TESTPLAN.md) von einem
+   Benutzer in der GUI durchlaufen, einschließlich Abbrechen und gemessener
+   Analysedauer.
+3. Die automatische Erkennung einer regulär installierten MKVToolNix-Version
+   ist bestätigt.
+4. Ein Remux der empfohlenen Hauptfilm-Playlist `00003.mpls` wurde mit
+   sichtbarer und hörbarer Wiedergabe protokolliert.
+5. Seit dem abgenommenen Nightly gibt es auf `main` nur reine
+   Doku-Commits. Der Stable-Workflow baut den aktuellen `main`-Stand und ist
+   nicht an ein bestimmtes Nightly gebunden; vor dem Start mit
+   `git diff --stat <Nightly-Tag> origin/main` prüfen, dass `src/`, `tests/`,
+   `scripts/` und `.github/` unverändert sind.
+
+Die Release Notes des Stable nennen die bekannten Einschränkungen aus dem
+[Review](STABLE-READINESS.md#bekannte-einschränkungen-für-release-notes)
+(keine Winkel, keine Zufallswiedergabe oder wechselnden PIDs, keine
+Entschlüsselung, mkvmerge separat, mkvmerge-Warnungen brechen ab, bisher
+eine validierte Disc). Der feste Notes-Text in `release.yml` (lokaler
+Arbeitsstand) nennt Winkel, Stillstände/Zufallswiedergabe, wechselnde PIDs
+und separates mkvmerge, aber weder den Abbruch bei mkvmerge-Warnungen noch
+die Validierung auf nur einer Disc; diese Punkte werden nach dem Lauf in den
+Release Notes ergänzt.
+
 Der `VERSION.txt`-Wert und die .NET-Informationsversion enthalten die
 vollständige Release-Version. Die numerische .NET-Assembly-/Dateiversion
 verwendet den Stable-Kandidaten: Der ER-Nightly-Zeitstempel kann führende
@@ -78,7 +109,10 @@ erkennt Übertragungsfehler, ersetzt aber keine digitale Signatur.
 
 ## Lokale Reproduktion
 
-Windows x64, stabiles .NET-10-SDK, Python 3 und Git sind erforderlich. Das
+Windows x64, stabiles .NET-10-SDK, Python 3, Git und PowerShell 7 (`pwsh`,
+wie im Workflow) sind erforderlich. Unter Windows PowerShell 5.1 bricht das
+Skript ab, weil es die normale stderr-Ausgabe von `unittest` als Fehler
+wertet. Das
 Ausgabeverzeichnis muss noch nicht existieren und darf nicht in einer
 Medienquelle liegen:
 
@@ -103,7 +137,7 @@ Die ersten beiden GitHub-Nightlies
 und
 [`v2026.11.1-nightly.20261130.1137.46411065632.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.1137.46411065632.1)
 wurden am 2026-11-30 erfolgreich als Pre-Releases erstellt. Beide basieren
-auf dem damaligen Analyseprototyp ohne Remux-Implementierung; `latest` blieb
+auf dem damaligen reinen Analysestand, der noch keinen Remux enthielt; `latest` blieb
 unverändert.
 
 Das Remux-Nightly
@@ -119,7 +153,11 @@ SHA-256:
 `DDE8368DDA7C5D576A6A6BB5DB5CB7392EE398423979DCEE6128A95AE80C0C6F`.
 Der veröffentlichte Download stimmte mit der SHA-256-Datei überein; die
 entpackte GUI startete. Es wurde kein Stable-Release erstellt und `latest`
-blieb unverändert.
+blieb unverändert. Laut Rückmeldung vom 2026-11-30 hat ein Benutzer das
+damals aktuelle Remux-Nightly in der GUI erfolgreich vom ISO-Auswählen bis
+zur fertigen MKV mit Video, gewählten Audio- und Untertitelspuren getestet.
+Der danach geänderte Stand (Erkennung, Abbruch, Fortschritt, schnellere
+Analyse) ist noch nicht als Nightly veröffentlicht.
 
 ## Fehler und Wiederherstellung
 

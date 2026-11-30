@@ -111,6 +111,21 @@ try
     var missingTrack = valid.Clips[0].AudioStreams[0];
     Throws<NotSupportedException>(() => remuxer.RemuxAsync(complete, valid, [missingTrack], [],
         Path.Combine(Path.GetTempPath(), $"er-mkv-output-{Guid.NewGuid():N}.mkv"), fakeMuxer).GetAwaiter().GetResult());
+    Assert(MkvMergeRemuxer.RequiredStagingBytes(complete, valid) == 2L * M2tsStreamParserTests.BuildM2ts().Length,
+        "Speicherbedarf umfasst jede primäre Clipdatei genau einmal");
+
+    var settingsPath = Path.Combine(root, "settings", "settings.json");
+    new UserSettings { MkvMergePath = @"D:\Tools\mkvmerge.exe" }.Save(settingsPath);
+    Assert(UserSettings.Load(settingsPath).MkvMergePath == @"D:\Tools\mkvmerge.exe" && !File.Exists(settingsPath + ".tmp"),
+        "mkvmerge-Pfad wird gespeichert und wieder geladen");
+    File.WriteAllText(settingsPath, "{ kaputt");
+    Assert(UserSettings.Load(settingsPath).MkvMergePath is null, "Beschädigte Einstellungen blockieren den Start nicht");
+    Assert(MkvMergeLocator.CandidatePaths(fakeMuxer)[0] == Path.GetFullPath(fakeMuxer),
+        "Konfigurierter mkvmerge-Pfad hat Vorrang");
+    Throws<FileNotFoundException>(() => MkvMergeLocator.VerifyAsync(Path.Combine(root, "missing.exe")).GetAwaiter().GetResult());
+    if (OperatingSystem.IsWindows())
+        Throws<InvalidDataException>(() => MkvMergeLocator.VerifyAsync(
+            Path.Combine(Environment.SystemDirectory, "where.exe")).GetAwaiter().GetResult());
     File.Delete(Path.Combine(bdmv, "STREAM", "00003.m2ts"));
     var incomplete = new DirectoryContentAnalyzer().Analyze(root);
     Assert(!incomplete.Success && incomplete.M2tsErrors.Count == 1

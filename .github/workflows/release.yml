@@ -90,5 +90,5 @@ jobs:
           $zip = Join-Path $env:RUNNER_TEMP "release\ER-MKV-Remux-$env:RELEASE_VERSION-win-x64.zip"
           $flags = if ($env:RELEASE_TYPE -eq 'nightly') { @('--prerelease', '--latest=false') } else { @('--latest=true') }
           gh release create $tag $zip "$zip.sha256" --verify-tag --title "ER-MKV-Remux $env:RELEASE_VERSION" --generate-notes `
-            --notes 'Analyse- und Remuxprototyp fuer bereits entschluesselte Quellen. Keine Neukodierung; mkvmerge.exe aus MKVToolNix muss separat installiert werden. Vollstaendige GUI-, VLC- und MediaInfo-Pruefung siehe Nightly-Testplan.' @flags
+            --notes 'Analyse und verlustfreier Remux bereits entschluesselter Blu-ray-ISO/BDMV-Quellen nach MKV. Keine Entschluesselung, keine Neukodierung. mkvmerge.exe aus MKVToolNix muss separat installiert werden (wird beim Start erkannt). Nicht unterstuetzt: alternative Winkel, Stillstaende/Zufallswiedergabe, ausgewaehlte Spuren mit wechselnder PID. Teststand und Einschraenkungen: docs/STABLE-READINESS.md, Abnahme: docs/NIGHTLY-TESTPLAN.md.' @flags
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release konnte nicht veröffentlicht werden; Tag nicht löschen oder verschieben.' }

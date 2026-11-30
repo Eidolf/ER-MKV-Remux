@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Architektur"
 schema_version: "1.0"
-version: "0.7.0"
-last_updated: "2026-11-30T18:48:00Z"
+version: "0.9.0"
+last_updated: "2026-11-30T23:45:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -14,7 +14,7 @@ status: "draft"
 
 Langfristiges Ziel ist, aus bereits entschlüsselten Blu-ray-Quellen
 ausgewählte Originalspuren und Kapitel ohne Transcoding in MKV zu übertragen.
-Der aktuelle Windows-Prototyp analysiert UDF-ISOs und BDMV-Verzeichnisse,
+Der aktuelle Windows-Stand analysiert UDF-ISOs und BDMV-Verzeichnisse,
 zeigt Playlist-Empfehlungen und verlangt eine manuelle Titelauswahl. Eine
 Hauptfilmauswahl oder direkte Geräteerkennung existiert nicht. Bitidentität
 ist nur soweit technisch möglich anzustreben: Container-Framing und für MKV
@@ -31,7 +31,7 @@ außerhalb des Supports. Stabile SDKs der 10.0-Reihe werden über `global.json`
 verwendet; Preview-SDKs sind ausgeschlossen.
 Quellen müssen für V1 bereits entschlüsselt sein. Die Anwendung darf keine
 Annahme treffen, dass dies für zukünftige Quellen dauerhaft gilt. Das Projekt
-steht unter MIT. Der GUI-Prototyp verwendet Windows Forms unter Windows und
+steht unter MIT. Die GUI verwendet Windows Forms unter Windows und
 startet mkvmerge als externes Remux-Backend; weitere Zielplattformen sind offen. Nutzungsrechte,
 Sicherheitsstand, Wartbarkeit und Lizenz kompatibler Abhängigkeiten sind vor
 deren Wahl zu prüfen.
@@ -42,11 +42,11 @@ deren Wahl zu prüfen.
 - **Application:** Analysevertrag sowie vorbereitende Verträge für
   Inhaltszugriff und MKV-Ausgabe; keine Muxerimplementierung.
 - **Infrastructure:** BDMV-Strukturerkennung, lesender UDF-ISO-Zugriff,
-  begrenzte MPLS-/M2TS-Metadatenanalyse und mkvmerge-Remuxprototyp.
+  begrenzte MPLS-/M2TS-Metadatenanalyse, mkvmerge-Erkennung und -Remux.
 - **CLI:** vorläufiger Einstieg, Diagnose über Microsoft.Extensions.Logging.
   Ein physisches Laufwerk muss vom OS gemountet sein.
-- **GUI:** lokaler Windows-Forms-Prototyp für Analyse, manuelle Playlist- und
-  Spurauswahl, Zielpfad und Remuxstart.
+- **GUI:** lokale Windows-Forms-Oberfläche für Analyse, manuelle Playlist- und
+  Spurauswahl, Zielpfad, mkvmerge-Erkennung sowie Remux mit Fortschritt und Abbruch.
 - **Tests:** eigenständig ausführbare, synthetische Struktur-, Playlist- und Fehlerfälle.
 
 Die aktuelle Prüfung verlangt `index.bdmv`, `MovieObject.bdmv` sowie die
@@ -57,8 +57,11 @@ werden deren Inhalte durch die CLI nicht geöffnet; leere Verzeichnisse werden g
 nicht als abspielbare Disc bestätigt. UDF-ISO-Dateien werden ohne Mounting über einen
 lesenden Stream untersucht. Der Bericht im benachbarten
 `ER-MKV-Remux-Work` nennt Quelle, untersuchte Verzeichnisse und erzeugte
-Berichtsdatei, Kandidaten und Fehler. Zwei vollständige SHA-256-Läufe und
-Metadatenvergleich überprüfen die Unverändertheit bei erfolgreicher Analyse.
+Berichtsdatei, Kandidaten und Fehler. Standardmäßig überprüft ein Vergleich
+von Größe, Änderungsdatum und Attributen die Unverändertheit; zwei
+vollständige SHA-256-Läufe sind optional (`--verify-hash` bzw. GUI-Checkbox)
+und werden im Feld `IntegrityCheck` ausgewiesen. Während der Analyse ist die
+ISO mit `FileShare.Read` geöffnet.
 MPLS-Dateien innerhalb der ISO werden für die begrenzte Auswertung einzeln
 lesend geöffnet und im Bericht aufgeführt. Pro PlayItem werden Clipreferenzen,
 Winkel und Audio-/Untertitelmetadaten, pro Playlist nominale Laufzeit und
@@ -74,7 +77,9 @@ Auflösung ausgewertet; Framerate stammt aus MPEG-2-Headern bzw. H.264-VUI.
 Playlist-Referenzen stehen je PlayItem im Bericht; eindeutige M2TS-Dateien
 werden einmal analysiert und über ihren Pfad mit den Referenzen verknüpft.
 Die SPS-Suche ist auf 64 MiB je Datei und 2 MiB Probenmaterial je Video-PID
-begrenzt. Fehlende Werte und nicht interpretierte Varianten werden als Hinweise
+begrenzt. Gelesen wird in Blöcken von etwa 1 MiB. Liegen PAT, alle PMTs,
+volle Videoproben, Auflösung und Framerate vor, endet der Scan früher
+(Standardprüfung); sonst wird bis 64 MiB gelesen. Fehlende Werte und nicht interpretierte Varianten werden als Hinweise
 ausgewiesen, nicht durch Annahmen ergänzt. MPLS- und Transportstream-Metadaten
 bleiben getrennt und werden nicht heuristisch vereinheitlicht. Ein begrenzter
 Scan bestätigt weder die vollständige Streamintegrität noch Abspielbarkeit
@@ -104,8 +109,8 @@ Vorsortierung, keine Hauptfilmentscheidung.
 
 ## Einordnung und nächste Iteration
 
-Der Stand ist ein Remuxprototyp in der Findungs- und Konzeptphase, kein
-Produktrelease. Die ISO-Analyse verwendet DiscUtils.Udf 0.16.13 (MIT, .NET Standard
+Der Stand ist ein Stable-Kandidat (Bewertung „Fast Stable“, siehe
+[STABLE-READINESS](../STABLE-READINESS.md)), noch kein Stable-Release. Die ISO-Analyse verwendet DiscUtils.Udf 0.16.13 (MIT, .NET Standard
 2.0); die veröffentlichte Version stammt von 2021. Wartung und Sicherheit
 dieser Abhängigkeit sowie die Eignung für weitere Medien bleiben vor einer
 Produktfreigabe gesondert zu prüfen. Es wird kein Hauptfilm anhand von
@@ -119,18 +124,21 @@ muss auf weiteren Discs und Varianten geprüft werden; die endgültige
 Hauptfilmauswahl bleibt offen. Die konkreten Übergabeschritte stehen
 im [Übergabedokument](../../HANDOFF.md).
 
-Der Prototyp verwendet [mkvmerge](https://mkvtoolnix.download/doc/mkvmerge.html)
+Die Anwendung verwendet [mkvmerge](https://mkvtoolnix.download/doc/mkvmerge.html)
 als separat gestartetes Werkzeug statt eines eigenen Muxers. Es liest
 unverschlüsselte MPLS-Playlists und Kapitel, übernimmt ausgewählte Streams
 ohne Neukodierung und kann das Ergebnis identifizieren. MKVToolNix ist GPL
-Version 2 und wird nicht verteilt; Benutzer stellen `mkvmerge.exe` selbst
-bereit. Die Abhängigkeit ist keine Aussage über beliebige Medienformate oder
-eine Produktfreigabe. Ein formatbewusster Streamvergleich bleibt offen.
+Version 2 und wird nicht verteilt; `MkvMergeLocator` sucht eine vorhandene
+Installation, prüft sie mit `--version` und `UserSettings` speichert einen
+gewählten Pfad. Die Abhängigkeit ist keine Aussage über beliebige Medienformate.
+Ein formatbewusster Streamvergleich bleibt offen.
 Ein realer Backend-Remux wurde mit einer kurzen Playlist der Test-ISO
-erzeugt und von MKVToolNix erkannt. VLC dekodierte bei Dummy-Ausgabe das
-erste Bild; sichtbare und hörbare Wiedergabe sowie ein interaktiver
-GUI-Gesamtdurchlauf sind nicht geprüft. Details:
-[Übergabedokument](../../HANDOFF.md#remuxiteration-2026-11-30).
+erzeugt und von MKVToolNix erkannt; ein Benutzer hat den GUI-Gesamtablauf
+mit dem Nightly erfolgreich durchgeführt. Abbruch- und Aufräumverhalten
+sowie die Grenzen der mkvmerge-Erkennung sind im
+[Stable-Readiness-Review](../STABLE-READINESS.md#8-review-abbruchpfad)
+beschrieben. Details:
+[Übergabedokument](../../HANDOFF.md#stable-vorbereitung-2026-11-30).
 
 ## 4. Laufzeit und Erweiterungspunkt
 
@@ -145,14 +153,16 @@ unvollständiger Lauf wird nicht als erfolgreich dargestellt. ISO-Berichte entha
 zusätzlich Playlist-Kandidatenbewertungen; bei der Analyse erfolgen keine
 Extraktionen und vorhandene Berichte werden nicht überschrieben.
 
-Remux: Benutzer wählt Playlist und Spuren → referenzierte Dateien werden lesend
+Remux: Benutzer wählt Playlist und Spuren → freier Speicherplatz wird geprüft
+(2 × Kopiergröße + 256 MiB) → referenzierte Dateien werden lesend
 in ein temporäres Verzeichnis neben dem Ziel kopiert → mkvmerge identifiziert
 Spuren anhand ihrer PIDs und muxt → mkvmerge prüft Spurzahlen, Kapitelzahl und
 Laufzeit → die MKV wird ohne Überschreiben an den Zielpfad verschoben.
 Fehler und mkvmerge-Warnungen brechen den Lauf ab. Leere Playlists,
 Stillstände, alternative Winkel, andere Clips als M2TS sowie über PlayItems
-wechselnde ausgewählte Spuren werden abgelehnt. Kein Abbruch während des
-Remux; temporärer Platzbedarf mindestens entsprechend den Quelldateien.
+wechselnde ausgewählte Spuren werden abgelehnt. Ein `CancellationToken`
+bricht Kopieren und mkvmerge (Prozessbaum) ab; der temporäre Ordner wird
+in jedem Fall entfernt.
 Quell- und Zielverzeichnis dürfen keine Verweise enthalten; das Ziel darf
 nicht innerhalb einer Verzeichnisquelle liegen.
 
@@ -170,7 +180,7 @@ nicht lesbare Inhalte nicht als erfolgreich verarbeitet ausgeben.
 Der aktuelle `MkvMergeRemuxer` implementiert den Remux direkt im
 Infrastructure-Projekt und wird von der GUI aufgerufen. `IMkvRemuxer` und
 `RemuxRequest` sind weiterhin vorbereitende Verträge, nicht der ausführende
-Pfad. Der Prototyp kopiert Playlist, Index, CLPI und referenzierte M2TS-Dateien
+Pfad. Er kopiert Playlist, Index, CLPI und referenzierte M2TS-Dateien
 lesend in einen Scratch-Ordner neben dem Ziel und startet separat
 bereitgestelltes `mkvmerge.exe` ohne Shell. Gewählte Streams werden über PIDs
 zugeordnet, Kapitel und ausgewählte Audio-/Untertitelspuren ohne Neukodierung
@@ -182,8 +192,10 @@ Die Windows-Forms-`MainForm` verbindet ISO-/BDMV-Auswahl, Analysefortschritt,
 Playlisttabelle mit Empfehlung und Caveats, Detail-/JSON-Ansicht,
 Audio-/Untertitelauswahl, Zielpfad und Remuxaktionen. Während Analyse oder
 Remux werden betroffene Bedienelemente gesperrt; Fehler erscheinen im Status
-und Dialog. Der Analysefortschritt zeigt beide vollständigen SHA-256-Läufe.
-Der Remux zeigt einen unbestimmten Aktivitätsbalken, keinen Prozentfortschritt.
+und Dialog. Beim Start zeigt eine Statuszeile das erkannte mkvmerge oder einen
+Downloadlink. Der Analysefortschritt zeigt optionale SHA-256-Läufe mit
+Prozentwert. Der Remux zeigt Prozentfortschritt für Kopieren und Mux und
+lässt sich abbrechen; Schließen während des Remux wird verhindert.
 
 ## 5. Verteilung und Querschnitt
 
@@ -196,7 +208,7 @@ Fehlerdetails enthalten und liegen ausschließlich im Arbeitsordner.
 Eine spätere produktive GUI muss den [Theme-Engine-Vertrag](https://github.com/Eidolf/ER-DesignSystem/blob/main/THEME_ENGINE.md)
 erfüllen: mehrere Themes, Light/Dark, Systemmodus, vollständige semantische
 Tokens, zugängliche Auswahl und Laufzeitwechsel. Der minimalistische
-Testprototyp implementiert ausdrücklich keine Theme-Engine.
+minimalistische Windows-Forms-Oberfläche implementiert ausdrücklich keine Theme-Engine.
 
 ## 6. Entscheidungen und Releases
 

@@ -38,6 +38,19 @@ internal static class M2tsStreamParserTests
             && hevcVideo.FrameRateNumerator is null,
             "H.265-SPS-Auflösung lesen und fehlende Framerate ausdrücklich leer lassen");
 
+        var complete = WithVideoFiller(BuildM2ts(0x1b, BuildAvcSps()));
+        var fast = new M2tsStreamParser().Parse(new MemoryStream(complete, writable: false), "fast.m2ts");
+        Check(!fast.ScanComplete && fast.BytesScanned < complete.Length - 1024 * 1024
+            && fast.Warnings.Any(warning => warning.StartsWith("Standardprüfung", StringComparison.Ordinal))
+            && fast.Streams.Single(stream => stream.Kind == "Video").FrameRateNumerator == 24000
+            && fast.Streams.Count == 3,
+            "Standardpfad beendet den Scan nach vollständiger Videoprobe mit vollständigen Metadaten");
+        var unresolved = WithVideoFiller(BuildM2ts(0x24, BuildHevcSps()));
+        var deep = new M2tsStreamParser().Parse(new MemoryStream(unresolved, writable: false), "deep.m2ts");
+        Check(deep.ScanComplete && deep.BytesScanned == unresolved.Length
+            && !deep.Warnings.Any(warning => warning.StartsWith("Standardprüfung", StringComparison.Ordinal)),
+            "Unvollständige Videometadaten erzwingen weiterhin den tiefen Scan");
+
         var badSync = fixture.ToArray();
         badSync[4] = 0;
         Throws<InvalidDataException>(() =>
@@ -148,6 +161,17 @@ internal static class M2tsStreamParserTests
             zeros = value == 0 ? zeros + 1 : 0;
         }
         return escaped.ToArray();
+    }
+
+    private static byte[] WithVideoFiller(byte[] prefix)
+    {
+        var filler = Packet(0x1011, false, Enumerable.Repeat((byte)0xaa, 184).ToArray());
+        var packets = 3 * 1024 * 1024 / 184;
+        var result = new byte[prefix.Length + packets * filler.Length];
+        prefix.CopyTo(result, 0);
+        for (var index = 0; index < packets; index++)
+            filler.CopyTo(result, prefix.Length + index * filler.Length);
+        return result;
     }
 
     private static void AddStream(List<byte> pmt, byte streamType, ushort pid, byte[] descriptors)

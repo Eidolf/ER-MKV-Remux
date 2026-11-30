@@ -164,7 +164,7 @@ public sealed class PlaylistCandidateAnalyzer
             };
             var limitedFiles = referencedFiles.Count(file => !file.ScanComplete);
             if (limitedFiles > 0)
-                caveats.Add($"{limitedFiles} referenzierte M2TS-Datei(en) wurden nur bis zum Scanlimit untersucht; fehlende Eigenschaften können später im Stream vorkommen.");
+                caveats.Add($"{limitedFiles} referenzierte M2TS-Datei(en) wurden nur teilweise (Standardprobe oder Scanlimit) untersucht; fehlende Eigenschaften können später im Stream vorkommen.");
             if (incompleteVideoMetadata > 0)
                 caveats.Add($"Bei {incompleteVideoMetadata} erkannten Video-Stream(s) sind Auflösung oder Framerate nicht vollständig bestimmt.");
             if (playlistErrors.Length > 0 || m2tsErrors.Length > 0)

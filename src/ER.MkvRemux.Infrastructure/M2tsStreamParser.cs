@@ -9,6 +9,15 @@ public sealed class M2tsStreamParser
     private const int TransportPacketOffset = 4;
     private const int MaxScanBytes = 64 * 1024 * 1024;
     private const int MaxVideoSampleBytes = 2 * 1024 * 1024;
+    private const int ChunkPackets = 5461;
+
+    private static bool CanStopEarly(
+        HashSet<ushort> pmtPids, HashSet<ushort> parsedPmtPids, IEnumerable<ElementaryStream> streams)
+    {
+        var video = streams.Where(stream => stream.Kind == "Video").ToArray();
+        return pmtPids.Count > 0 && pmtPids.IsSubsetOf(parsedPmtPids)
+            && video.Length > 0 && video.All(stream => stream.Sample.Count >= MaxVideoSampleBytes);
+    }
 
     public M2tsFileAnalysis Parse(Stream input, string fileName)
     {
@@ -22,18 +31,30 @@ public sealed class M2tsStreamParser
         input.Position = 0;
         var scanLength = Math.Min(input.Length, MaxScanBytes);
         scanLength -= scanLength % PacketSize;
-        var packet = new byte[PacketSize];
+        var chunk = new byte[PacketSize * ChunkPackets];
+        var chunkLength = 0;
+        var chunkOffset = 0;
         var patAssembler = new PsiSectionAssembler();
         var pmtAssemblers = new Dictionary<ushort, PsiSectionAssembler>();
         var pmtPids = new HashSet<ushort>();
+        var parsedPmtPids = new HashSet<ushort>();
         var programs = new Dictionary<int, ushort>();
         var streams = new Dictionary<(int Program, ushort Pid), ElementaryStream>();
         var scrambledVideoPids = new HashSet<ushort>();
         long bytesScanned = 0;
+        var stoppedEarly = false;
+        var earlyStopEvaluated = false;
 
         while (bytesScanned < scanLength)
         {
-            input.ReadExactly(packet);
+            if (chunkOffset == chunkLength)
+            {
+                chunkLength = (int)Math.Min(chunk.Length, scanLength - bytesScanned);
+                input.ReadExactly(chunk, 0, chunkLength);
+                chunkOffset = 0;
+            }
+            var packet = chunk.AsSpan(chunkOffset, PacketSize);
+            chunkOffset += PacketSize;
             bytesScanned += PacketSize;
             if (packet[TransportPacketOffset] != 0x47)
                 throw new InvalidDataException($"Ungültige M2TS-Paketsynchronisierung bei Byte {bytesScanned - PacketSize}.");
@@ -60,7 +81,7 @@ public sealed class M2tsStreamParser
             if ((adaptationControl & 0x01) == 0 || payloadStart >= PacketSize)
                 continue;
 
-            var payload = packet.AsSpan(payloadStart);
+            var payload = packet[payloadStart..];
             if (pid == 0)
             {
                 patAssembler.Push(payload, payloadUnitStart, section => ParsePat(section, pmtPids));
@@ -73,10 +94,14 @@ public sealed class M2tsStreamParser
             if (pmtAssemblers.TryGetValue(pid, out var pmtAssembler))
             {
                 pmtAssembler.Push(payload, payloadUnitStart, section =>
-                    ParsePmt(section, programs, streams));
+                {
+                    if (ParsePmt(section, programs, streams))
+                        parsedPmtPids.Add(pid);
+                });
                 continue;
             }
 
+            var sampleCompleted = false;
             foreach (var streamInfo in streams.Values)
             {
                 if (streamInfo.Pid != pid || streamInfo.Kind != "Video")
@@ -90,6 +115,20 @@ public sealed class M2tsStreamParser
                 {
                     var remaining = MaxVideoSampleBytes - streamInfo.Sample.Count;
                     streamInfo.Sample.AddRange(payload[..Math.Min(payload.Length, remaining)].ToArray());
+                    sampleCompleted |= streamInfo.Sample.Count >= MaxVideoSampleBytes;
+                }
+            }
+
+            // Fast path: once PAT/PMT are known and every video sample is complete, later packets cannot
+            // change the sampled metadata. Incomplete metadata keeps the deep scan up to MaxScanBytes.
+            if (sampleCompleted && !earlyStopEvaluated && CanStopEarly(pmtPids, parsedPmtPids, streams.Values))
+            {
+                earlyStopEvaluated = true;
+                if (streams.Values.Where(stream => stream.Kind == "Video").All(stream =>
+                        ParseVideoMetadata(stream.StreamType, stream.Sample) is { FrameRateNumerator: not null }))
+                {
+                    stoppedEarly = true;
+                    break;
                 }
             }
         }
@@ -104,7 +143,9 @@ public sealed class M2tsStreamParser
                 && (stream.Width is null || stream.FrameRateNumerator is null))
             .Select(stream => $"Videoeigenschaften für PID 0x{stream.Pid:X4} konnten in der Anfangsprobe nicht vollständig ermittelt werden.")
             .ToList();
-        if (bytesScanned < input.Length)
+        if (stoppedEarly)
+            warnings.Add($"Standardprüfung nach {bytesScanned} Bytes beendet: PAT/PMT und vollständige Videoproben lagen vor; spätere Streambereiche wurden nicht gelesen.");
+        else if (bytesScanned < input.Length)
             warnings.Add($"M2TS-Suche nach Videosequenzdaten auf {MaxScanBytes} Bytes begrenzt; spätere Metadaten können fehlen.");
         if (programs.Count == 0)
             warnings.Add("In der gelesenen Anfangsprobe wurde kein Programm aus einer PAT/PMT erkannt.");
@@ -135,13 +176,13 @@ public sealed class M2tsStreamParser
         }
     }
 
-    private static void ParsePmt(
+    private static bool ParsePmt(
         byte[] section,
         Dictionary<int, ushort> programs,
         Dictionary<(int Program, ushort Pid), ElementaryStream> streams)
     {
         if (section.Length < 16 || section[0] != 0x02 || (section[5] & 0x01) == 0)
-            return;
+            return false;
 
         var programNumber = BinaryPrimitives.ReadUInt16BigEndian(section.AsSpan(3, 2));
         var programInfoLength = ((section[10] & 0x0f) << 8) | section[11];
@@ -171,6 +212,7 @@ public sealed class M2tsStreamParser
                     programNumber, pid, streamType, metadata.Kind, metadata.Codec, metadata.Languages));
             offset += descriptorLength;
         }
+        return true;
     }
 
     private static (string Kind, string Codec, IReadOnlyList<string> Languages) Describe(

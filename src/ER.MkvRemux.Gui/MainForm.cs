@@ -29,34 +29,43 @@ internal sealed class MainForm : Form
     private bool isIso;
     private bool loading;
     private bool remuxing;
-    private string mkvmerge = Path.Combine(AppContext.BaseDirectory, "mkvmerge.exe");
+    private readonly CheckBox verifyHash = new() { Text = "Vollständige SHA-256-Prüfung (langsam)", AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly Label muxerStatus = new() { AutoSize = true, Anchor = AnchorStyles.Left, Text = "mkvmerge wird gesucht …" };
+    private readonly LinkLabel muxerDownload = new() { AutoSize = true, Anchor = AnchorStyles.Left, Text = "MKVToolNix herunterladen", Visible = false };
+    private readonly UserSettings settings = UserSettings.Load(UserSettings.DefaultPath);
+    private MkvMergeInstallation? mkvmerge;
+    private CancellationTokenSource? remuxCancellation;
+    private string? suggestedDestination;
 
     public MainForm()
     {
-        Text = "ER-MKV-Remux – Remuxprototyp";
+        Text = "ER-MKV-Remux";
         Width = 1400;
         Height = 900;
         MinimumSize = new Size(850, 650);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(8) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Padding = new Padding(8) };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(layout);
 
-        var sourceRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, AutoSize = true };
+        var sourceRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, AutoSize = true };
         sourceRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        sourceRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         sourceRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         sourceRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         sourceRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         sourceRow.Controls.Add(source, 0, 0);
         sourceRow.Controls.Add(isoButton, 1, 0);
         sourceRow.Controls.Add(directoryButton, 2, 0);
-        sourceRow.Controls.Add(analyzeButton, 3, 0);
+        sourceRow.Controls.Add(verifyHash, 3, 0);
+        sourceRow.Controls.Add(analyzeButton, 4, 0);
         layout.Controls.Add(sourceRow, 0, 0);
         layout.Controls.Add(status, 0, 1);
         layout.Controls.Add(progressBar, 0, 2);
@@ -85,9 +94,10 @@ internal sealed class MainForm : Form
         tabs.TabPages.Add(rawTab);
         layout.Controls.Add(tabs, 0, 4);
 
-        var outputRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, AutoSize = true };
+        var outputRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, AutoSize = true };
         outputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         outputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        outputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         outputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         outputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         outputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -96,24 +106,54 @@ internal sealed class MainForm : Form
         var browseOutput = new Button { Text = "Ziel auswählen", AutoSize = true };
         var chooseMuxer = new Button { Text = "mkvmerge auswählen", AutoSize = true };
         var prepare = new Button { Text = "Remux starten", AutoSize = true };
+        var cancel = new Button { Text = "Abbrechen", AutoSize = true, Enabled = false };
         outputRow.Controls.Add(browseOutput, 2, 0);
         outputRow.Controls.Add(chooseMuxer, 3, 0);
         outputRow.Controls.Add(prepare, 4, 0);
+        outputRow.Controls.Add(cancel, 5, 0);
         layout.Controls.Add(outputRow, 0, 5);
+        var muxerRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
+        muxerRow.Controls.Add(muxerStatus);
+        muxerRow.Controls.Add(muxerDownload);
+        layout.Controls.Add(muxerRow, 0, 6);
 
         isoButton.Click += (_, _) => ChooseIso();
         directoryButton.Click += (_, _) => ChooseDirectory();
         analyzeButton.Click += async (_, _) => await AnalyzeAsync();
-        playlists.SelectionChanged += (_, _) => ShowSelection();
+        playlists.SelectionChanged += (_, _) => { ShowSelection(); SuggestDestination(); };
         browseOutput.Click += (_, _) => ChooseOutput();
-        chooseMuxer.Click += (_, _) =>
+        muxerDownload.LinkClicked += (_, _) => OpenDownloadPage();
+        Shown += async (_, _) => await DetectMkvMergeAsync();
+        chooseMuxer.Click += async (_, _) =>
         {
             using var dialog = new OpenFileDialog { Filter = "mkvmerge.exe|mkvmerge.exe", CheckFileExists = true };
-            if (dialog.ShowDialog(this) == DialogResult.OK)
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            chooseMuxer.Enabled = false;
+            try
             {
-                mkvmerge = dialog.FileName;
-                status.Text = "mkvmerge gewählt: " + mkvmerge;
+                var found = await MkvMergeLocator.VerifyAsync(dialog.FileName);
+                SetMkvMerge(found);
+                settings.MkvMergePath = found.Path;
+                try { settings.Save(UserSettings.DefaultPath); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    status.Text = "mkvmerge gewählt, Einstellung konnte nicht gespeichert werden: " + ex.Message;
+                }
             }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or TimeoutException or System.ComponentModel.Win32Exception)
+            {
+                MessageBox.Show(this, "Die Datei ist kein nutzbares mkvmerge: " + ex.Message, "mkvmerge", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                chooseMuxer.Enabled = !remuxing;
+            }
+        };
+        cancel.Click += (_, _) =>
+        {
+            cancel.Enabled = false;
+            status.Text = "Remux wird abgebrochen …";
+            remuxCancellation?.Cancel();
         };
         prepare.Click += async (_, _) =>
         {
@@ -121,6 +161,18 @@ internal sealed class MainForm : Form
                 || playlists.SelectedRows[0].Tag is not PlaylistCandidateAssessment assessment)
             {
                 MessageBox.Show(this, "Bitte zuerst eine Playlist auswählen.", "Remux", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (mkvmerge is null)
+            {
+                if (MessageBox.Show(this, "mkvmerge aus MKVToolNix wurde nicht gefunden. Bitte MKVToolNix installieren und danach „mkvmerge auswählen“ verwenden.\n\nDownloadseite jetzt öffnen?",
+                        "mkvmerge fehlt", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    OpenDownloadPage();
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(destination.Text))
+            {
+                MessageBox.Show(this, "Bitte eine Zieldatei angeben.", "Remux", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             var matches = report.PlaylistAnalyses.Where(item =>
@@ -134,19 +186,42 @@ internal sealed class MainForm : Form
             var selectedSubtitles = subtitles.CheckedItems.Cast<TrackItem>().Select(item => item.Stream).ToArray();
             var selectedReport = report;
             var output = destination.Text;
+            var executable = mkvmerge.Path;
             remuxing = true;
-            isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = false;
+            using var cancellation = new CancellationTokenSource();
+            remuxCancellation = cancellation;
+            isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = verifyHash.Enabled = false;
             playlists.Enabled = audio.Enabled = subtitles.Enabled = destination.Enabled = false;
             browseOutput.Enabled = chooseMuxer.Enabled = prepare.Enabled = false;
+            cancel.Enabled = true;
             progressBar.Visible = true;
             progressBar.Style = ProgressBarStyle.Marquee;
-            var progress = new Progress<string>(message => { if (remuxing && !IsDisposed && !Disposing) status.Text = message + " …"; });
+            var progress = new Progress<RemuxProgress>(update =>
+            {
+                if (!remuxing || IsDisposed || Disposing || cancellation.IsCancellationRequested) return;
+                if (update.Percent is double percent)
+                {
+                    var value = Math.Clamp(percent, 0, 100);
+                    progressBar.Style = ProgressBarStyle.Blocks;
+                    progressBar.Value = (int)value;
+                    status.Text = $"{update.Description}: {value:0}%";
+                }
+                else
+                {
+                    progressBar.Style = ProgressBarStyle.Marquee;
+                    status.Text = update.Description + " …";
+                }
+            });
             try
             {
                 await Task.Run(() => new MkvMergeRemuxer().RemuxAsync(
-                    selectedReport, matches[0], selectedAudio, selectedSubtitles, output, mkvmerge, progress));
+                    selectedReport, matches[0], selectedAudio, selectedSubtitles, output, executable, progress, cancellation.Token));
                 status.Text = "Remux abgeschlossen: " + output;
                 MessageBox.Show(this, "MKV erstellt und mit mkvmerge geprüft.", "Remux", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (OperationCanceledException)
+            {
+                status.Text = "Remux abgebrochen. Temporäre Dateien wurden entfernt; die Zieldatei wurde nicht erstellt.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or JsonException or InvalidOperationException or KeyNotFoundException or System.ComponentModel.Win32Exception)
             {
@@ -156,8 +231,10 @@ internal sealed class MainForm : Form
             finally
             {
                 remuxing = false;
+                remuxCancellation = null;
                 progressBar.Visible = false;
-                isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = true;
+                cancel.Enabled = false;
+                isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = verifyHash.Enabled = true;
                 playlists.Enabled = audio.Enabled = subtitles.Enabled = destination.Enabled = true;
                 browseOutput.Enabled = chooseMuxer.Enabled = prepare.Enabled = true;
             }
@@ -166,8 +243,71 @@ internal sealed class MainForm : Form
         {
             if (!remuxing) return;
             e.Cancel = true;
-            MessageBox.Show(this, "Der Remux läuft noch. Bitte auf den Abschluss warten.", "Remux", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Der Remux läuft noch. Bitte abbrechen oder auf den Abschluss warten.", "Remux", MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
+    }
+
+    private async Task DetectMkvMergeAsync()
+    {
+        var found = await Task.Run(() => MkvMergeLocator.FindAsync(settings.MkvMergePath));
+        if (IsDisposed || Disposing) return;
+        SetMkvMerge(found);
+    }
+
+    private void SetMkvMerge(MkvMergeInstallation? found)
+    {
+        mkvmerge = found;
+        muxerStatus.Text = found is null
+            ? "mkvmerge nicht gefunden – MKVToolNix installieren oder „mkvmerge auswählen“ verwenden."
+            : $"mkvmerge v{found.Version}: {found.Path}";
+        muxerStatus.ForeColor = found is null ? Color.DarkRed : SystemColors.ControlText;
+        muxerDownload.Visible = found is null;
+    }
+
+    private void OpenDownloadPage()
+    {
+        try
+        {
+            using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(MkvMergeLocator.DownloadUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this, "Browser konnte nicht geöffnet werden. Download: " + MkvMergeLocator.DownloadUrl, "mkvmerge", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+    }
+
+    private void SuggestDestination()
+    {
+        if (loading || remuxing || report is null || playlists.SelectedRows.Count != 1
+            || playlists.SelectedRows[0].Tag is not PlaylistCandidateAssessment assessment)
+            return;
+        var current = destination.Text;
+        if (!string.IsNullOrWhiteSpace(current) && !string.Equals(current, suggestedDestination, StringComparison.OrdinalIgnoreCase))
+            return;
+        try
+        {
+            var sourcePath = Path.TrimEndingDirectorySeparator(source.Text);
+            string? folder;
+            string name;
+            if (isIso)
+            {
+                folder = Path.GetDirectoryName(sourcePath);
+                name = Path.GetFileNameWithoutExtension(sourcePath);
+            }
+            else
+            {
+                var root = string.Equals(Path.GetFileName(sourcePath), "BDMV", StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetDirectoryName(sourcePath) : sourcePath;
+                folder = root is null ? null : Path.GetDirectoryName(root);
+                name = root is null ? "Disc" : Path.GetFileName(root);
+            }
+            if (string.IsNullOrEmpty(folder)) return;
+            suggestedDestination = Path.Combine(folder, $"{name} - {Path.GetFileNameWithoutExtension(assessment.PlaylistFileName)}.mkv");
+            destination.Text = suggestedDestination;
+        }
+        catch (ArgumentException)
+        {
+        }
     }
 
     private static TextBox ReadOnlyText() => new()
@@ -201,6 +341,8 @@ internal sealed class MainForm : Form
         audio.Items.Clear();
         subtitles.Items.Clear();
         progressBar.Visible = false;
+        if (string.Equals(destination.Text, suggestedDestination, StringComparison.OrdinalIgnoreCase))
+            destination.Clear();
         status.Text = "Quelle gewählt. Analyse starten.";
     }
 
@@ -214,16 +356,17 @@ internal sealed class MainForm : Form
 
         var path = source.Text;
         var iso = isIso;
-        isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = false;
+        var fullHash = iso && verifyHash.Checked;
+        isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = verifyHash.Enabled = false;
         report = null;
         playlists.Rows.Clear();
         details.Clear();
         allResults.Clear();
         audio.Items.Clear();
         subtitles.Items.Clear();
-        status.Text = iso
-            ? "ISO wird lesend analysiert; zwei vollständige SHA-256-Läufe können lange dauern."
-            : "BDMV wird lesend analysiert.";
+        status.Text = !iso ? "BDMV wird lesend analysiert."
+            : fullHash ? "ISO wird lesend analysiert; zwei vollständige SHA-256-Läufe können lange dauern."
+            : "ISO wird lesend analysiert (Standardprüfung ohne Voll-Hash).";
         var active = true;
         progressBar.Visible = iso;
         progressBar.Style = ProgressBarStyle.Marquee;
@@ -246,7 +389,7 @@ internal sealed class MainForm : Form
         try
         {
             var result = await Task.Run(() => iso
-                ? new IsoSourceAnalyzer().Analyze(path, progress)
+                ? new IsoSourceAnalyzer().Analyze(path, progress, fullHash)
                 : new DirectoryContentAnalyzer().Analyze(path));
             active = false;
             if (IsDisposed || Disposing) return;
@@ -269,7 +412,7 @@ internal sealed class MainForm : Form
             if (!IsDisposed && !Disposing)
             {
                 progressBar.Visible = false;
-                isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = true;
+                isoButton.Enabled = directoryButton.Enabled = analyzeButton.Enabled = verifyHash.Enabled = true;
             }
         }
     }

@@ -6,9 +6,10 @@ using var loggerFactory = LoggerFactory.Create(builder =>
     builder.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace));
 var logger = loggerFactory.CreateLogger("ER.MkvRemux");
 
-if (args.Length != 3 || args[0] != "analyze")
+var verifyHash = args.Length == 4 && args[1] == "iso" && args[3] == "--verify-hash";
+if ((args.Length != 3 && !verifyHash) || args[0] != "analyze")
 {
-    Console.Error.WriteLine("Verwendung: ER.MkvRemux.Cli analyze <bdmv|drive|iso> <Pfad>");
+    Console.Error.WriteLine("Verwendung: ER.MkvRemux.Cli analyze <bdmv|drive|iso> <Pfad> [--verify-hash (nur iso)]");
     return 2;
 }
 
@@ -29,8 +30,10 @@ try
 {
     if (kind == SourceKind.Iso)
     {
-        Console.WriteLine("ISO wird ausschließlich lesend untersucht; zwei vollständige SHA-256-Läufe können länger dauern.");
-        var report = new IsoSourceAnalyzer().Analyze(args[2]);
+        Console.WriteLine(verifyHash
+            ? "ISO wird ausschließlich lesend untersucht; zwei vollständige SHA-256-Läufe können länger dauern."
+            : "ISO wird ausschließlich lesend untersucht (Standardprüfung ohne vollständigen SHA-256; mit --verify-hash zusätzlich).");
+        var report = new IsoSourceAnalyzer().Analyze(args[2], verifyFullHash: verifyHash);
         Console.WriteLine($"Analysebericht: {report.ReportPath}");
         foreach (var candidate in report.PlaylistCandidates)
             Console.WriteLine($"Playlist-Kandidat: {candidate}");
@@ -113,7 +116,9 @@ try
 
         Console.WriteLine($"ISO-Größe: {report.SizeBytes} Bytes; BDMV: {report.BdmvPath}");
         Console.WriteLine($"Playlists: {report.PlaylistCandidates.Length}; Streams: {report.StreamCount}; Clip-Informationen: {report.ClipInfoCount}");
-        Console.WriteLine("ISO unverändert (SHA-256, Größe, Änderungsdatum und Attribute). M2TS-PAT/PMT und Videoeigenschaften wurden lesend ausgewertet; die Videosequenzsuche ist pro Datei begrenzt.");
+        Console.WriteLine(verifyHash
+            ? "ISO unverändert (SHA-256, Größe, Änderungsdatum und Attribute). M2TS-PAT/PMT und Videoeigenschaften wurden lesend ausgewertet; die Videosequenzsuche ist pro Datei begrenzt."
+            : "ISO unverändert (Größe, Änderungsdatum und Attribute; Schreibzugriff anderer Clients während der Analyse gesperrt). M2TS-PAT/PMT und Videoeigenschaften wurden lesend ausgewertet; die Videosequenzsuche ist pro Datei begrenzt.");
         return 0;
     }
 

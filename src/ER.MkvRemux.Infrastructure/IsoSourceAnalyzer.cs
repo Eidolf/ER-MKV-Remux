@@ -7,7 +7,8 @@ namespace ER.MkvRemux.Infrastructure;
 
 public sealed class IsoSourceAnalyzer
 {
-    public IsoAnalysisReport Analyze(string sourcePath, IProgress<IsoAnalysisProgress>? progress = null)
+    public IsoAnalysisReport Analyze(
+        string sourcePath, IProgress<IsoAnalysisProgress>? progress = null, bool verifyFullHash = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         var source = Path.GetFullPath(sourcePath);
@@ -25,7 +26,10 @@ public sealed class IsoSourceAnalyzer
 
         var reportPath = Path.Combine(work, $"analyse-{Guid.NewGuid():N}.json");
         using var output = new FileStream(reportPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        var report = new IsoAnalysisReport(source, reportPath);
+        var report = new IsoAnalysisReport(source, reportPath)
+        {
+            IntegrityCheck = verifyFullHash ? IsoAnalysisReport.FullHashIntegrityCheck : IsoAnalysisReport.MetadataIntegrityCheck
+        };
         try
         {
             if (!string.Equals(Path.GetExtension(source), ".iso", StringComparison.OrdinalIgnoreCase))
@@ -43,7 +47,8 @@ public sealed class IsoSourceAnalyzer
             if (!UdfReader.Detect(input))
                 throw new InvalidDataException("Kein unterstütztes UDF-Dateisystem in der ISO erkannt.");
             input.Position = 0;
-            report.Sha256Before = Hash(input, "SHA-256 vor der Analyse (1/2)", progress);
+            if (verifyFullHash)
+                report.Sha256Before = Hash(input, "SHA-256 vor der Analyse (1/2)", progress);
             input.Position = 0;
             progress?.Report(new IsoAnalysisProgress("Blu-ray-Struktur prüfen"));
             using (var udf = new UdfReader(input))
@@ -93,8 +98,11 @@ public sealed class IsoSourceAnalyzer
                 report.BluRayStructureRecognized = true;
             }
 
-            input.Position = 0;
-            report.Sha256After = Hash(input, "SHA-256 nach der Analyse (2/2)", progress);
+            if (verifyFullHash)
+            {
+                input.Position = 0;
+                report.Sha256After = Hash(input, "SHA-256 nach der Analyse (2/2)", progress);
+            }
             var after = new FileInfo(source);
             after.Refresh();
             report.LastWriteTimeAfterUtc = after.LastWriteTimeUtc;
@@ -249,9 +257,12 @@ public sealed class IsoAnalysisReport(string sourcePath, string reportPath)
     public List<string> FilesReadInsideIso { get; } = [];
     public List<string> DirectoriesInspected { get; } = [];
     public string SourceAccess { get; } = "Die Quelle wird nur mit FileMode.Open und FileAccess.Read geöffnet; keine Schreib-, Lösch-, Verschiebe-, Umbenennungs- oder Attributänderungsoperation.";
+    public const string MetadataIntegrityCheck = "Standard: Die ISO bleibt während der gesamten Analyse mit FileShare.Read geöffnet; Windows und SMB-Server verweigern dadurch anderen Clients das Öffnen zum Schreiben (Prozesse direkt auf einem NAS können davon ausgenommen sein). Größe, Änderungsdatum und Attribute werden vorher und nachher verglichen. Kein vollständiger SHA-256-Lauf.";
+    public const string FullHashIntegrityCheck = "Vollständig: zusätzlich je ein SHA-256-Lauf über die gesamte ISO vor und nach der Analyse.";
+    public string? IntegrityCheck { get; init; }
     public string Scope { get; } = string.IsNullOrEmpty(reportPath)
-        ? "MPLS-Dateien und referenzierte M2TS-Dateien werden im Verzeichnis lesend geöffnet; je M2TS-Datei werden höchstens die ersten 64 MiB analysiert. Kein vollständiger Prüfsummenvergleich, keine Entschlüsselung, Medienextraktion oder Remuxing."
-        : "Jeder vorhandene SHA-256-Wert umfasst die vollständige ISO. Aufgeführte MPLS-Dateien und referenzierte M2TS-Dateien werden innerhalb der ISO lesend geöffnet; je M2TS-Datei werden höchstens die ersten 64 MiB analysiert. Keine Entschlüsselung, Medienextraktion oder Remuxing.";
+        ? "MPLS-Dateien und referenzierte M2TS-Dateien werden im Verzeichnis lesend geöffnet; je M2TS-Datei wird gelesen, bis PAT/PMT und vollständige Videoproben vorliegen, höchstens die ersten 64 MiB. Kein vollständiger Prüfsummenvergleich, keine Entschlüsselung, Medienextraktion oder Remuxing."
+        : "Ein SHA-256-Wert ist nur bei vollständiger Integritätsprüfung vorhanden und umfasst dann die gesamte ISO. Aufgeführte MPLS-Dateien und referenzierte M2TS-Dateien werden innerhalb der ISO lesend geöffnet; je M2TS-Datei wird gelesen, bis PAT/PMT und vollständige Videoproben vorliegen, höchstens die ersten 64 MiB. Keine Entschlüsselung, Medienextraktion oder Remuxing.";
     public long? SizeBytes { get; set; }
     public DateTime? LastWriteTimeBeforeUtc { get; set; }
     public DateTime? LastWriteTimeAfterUtc { get; set; }

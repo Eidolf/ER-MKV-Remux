@@ -1,8 +1,8 @@
 ---
 title: "ER-MKV-Remux: Übergabe Linux zu Windows"
 schema_version: "1.0"
-version: "0.8.0"
-last_updated: "2026-11-30T19:24:00Z"
+version: "0.11.0"
+last_updated: "2026-11-30T23:55:00Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -10,13 +10,90 @@ status: "draft"
 
 # Übergabe Linux zu Windows
 
+## Stable-Vorbereitung 2026-11-30
+
+Ein echter Benutzer hat das Remux-Nightly erfolgreich in der GUI getestet:
+ISO auswählen, analysieren, Playlist, Audio und Untertitel wählen,
+mkvmerge wählen, Remux starten. Die erzeugte MKV enthielt Video sowie die
+gewählten Audio- und Untertitelspuren. Welche Playlist verwendet wurde, ist
+nicht dokumentiert.
+
+Diese Iteration hat keine Hauptfunktionen ergänzt, sondern Benutzbarkeit,
+Geschwindigkeit und Stabilität verbessert. Vollständige Begründungen,
+Lizenzprüfung, Werkzeugbewertung und Muss-/Sollte-/Kann-Liste stehen in
+[STABLE-READINESS](docs/STABLE-READINESS.md). Kurzfassung:
+
+- **mkvmerge:** MKVToolNix (GPLv2, statisch gebundenes Qt 6) wird nicht
+  mitgeliefert. Die GUI erkennt mkvmerge beim Start, prüft es mit
+  `--version`, speichert einen gewählten Pfad in
+  `%APPDATA%\ER-MKV-Remux\settings.json` und zeigt sonst einen Downloadlink.
+- **Analyse:** Die beiden vollständigen SHA-256-Läufe sind optional
+  (Checkbox bzw. `--verify-hash`); Größe, Änderungsdatum und Attribute werden
+  weiter verglichen. Der M2TS-Scan liest Blöcke und endet früh, wenn alle
+  Pflichtangaben vorliegen. Test-ISO über SMB: 1284,6 s → 11,1 s; der
+  Bericht ist bis auf Hash-, Scope- und Scanfelder identisch (gleiche
+  Streams, PIDs, Codecs, Empfehlungen).
+- **Externe Werkzeuge:** `mkvmerge -J` prüft bereits vor und nach dem Mux.
+  ffprobe und MediaInfo werden nicht integriert; MediaInfo/VLC bleiben
+  manuelle Abnahmewerkzeuge.
+- **Remux:** Abbrechen (auch des mkvmerge-Prozessbaums), Prozentfortschritt,
+  Speicherplatzprüfung (2 × Kopiergröße + 256 MiB), Zielvorschlag,
+  wiederholtes Löschen des Zwischenordners.
+
+Realmedienprüfung am 2026-11-30 mit dem Backend und portablem mkvmerge
+104.0, Playlist `00007.mpls`, Ziel auf lokalem Datenträger:
+
+| Fall | Ergebnis |
+| --- | --- |
+| Vollständig | 51,6 s, MKV 837.249.878 Bytes, 43 Prozentmeldungen |
+| Abbruch beim Kopieren | nach 3,6 s beendet |
+| Abbruch beim Mux | nach 24,8 s beendet |
+
+In allen Fällen blieben weder Zieldatei noch Zwischenordner noch
+mkvmerge-Prozess zurück. Ein automatisierter GUI-Start zeigte die
+mkvmerge-Statuszeile mit und ohne gespeicherte Einstellung korrekt.
+
+**Empfehlung: Fast Stable.** Die fünf Muss-Punkte stehen in
+[STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable): Stand
+committen und als Nightly bauen, dieses Nightly durch einen Benutzer
+abnehmen (inkl. Abbruch und Analysedauer), Erkennung einer regulär
+installierten MKVToolNix-Version bestätigen, Hauptfilm-Remux (`00003.mpls`)
+mit sichtbarer und hörbarer Wiedergabe protokollieren und Stable aus genau
+dem abgenommenen Code starten (danach nur reine Doku-Commits).
+
+### Absicherungsreview 2026-11-30
+
+Nur Prüfung und Dokumentation, keine Codeänderung. Ergebnisse in
+[STABLE-READINESS](docs/STABLE-READINESS.md), Abschnitte 7 bis 10:
+
+- **Veröffentlichungsstand:** Das Remux-Nightly stammt aus `00fef99`. Die
+  Stable-Vorbereitung wurde mit der Release-Entscheidung vom 2026-11-30
+  (**A: Nightly**, siehe
+  [STABLE-READINESS](docs/STABLE-READINESS.md#11-release-entscheidung-2026-11-30))
+  committet und wird als nächstes Nightly veröffentlicht. Es gibt kein
+  `latest`-Release.
+- **mkvmerge-Erkennung:** Der offizielle Installer (64- und 32-Bit) wird
+  über Program Files und den Uninstall-Eintrag erkannt (Installer-Quelltext
+  und Parser-Probe). Nicht erkannt werden portable Versionen in beliebigen
+  Ordnern und Scoop außerhalb des Standardordners; dafür gibt es die
+  manuelle Auswahl. Ein Lauf mit installiertem MKVToolNix fehlt.
+- **Abbruchpfad:** Im normalen Betrieb bleiben weder Zieldatei noch
+  Zwischenordner noch mkvmerge zurück. Restrisiken: harter Programmabbruch
+  oder gesperrte Dateien hinterlassen `.er-mkv-remux-*`, die GUI meldet das
+  nicht. Der Benutzerhinweis steht in README und Paket-README.
+- **Hauptfilm:** Erwartungswerte für `00003.mpls` stehen im
+  [Testplan](docs/NIGHTLY-TESTPLAN.md#erwartungswerte-hauptfilm-00003mpls).
+- **Release-Regeln:** Stable-Tags bleiben die einzige Versionsquelle,
+  Nightlies erhöhen keine Stable-Version, `latest` setzt nur Stable.
+
 ## Remuxiteration 2026-11-30
 
-Der nachfolgende historische Übergabestand beschreibt die Analysephase.
-Inzwischen ist ein experimenteller Remuxpfad mit externem mkvmerge und
-manueller Spurauswahl ergänzt. Build und synthetische Tests bestanden; die
-GUI startete mit einem Fenster. Der vollständige interaktive GUI-Ablauf
-wurde nicht geprüft.
+Historischer Stand dieser Iteration (der GUI-Ablauf wurde inzwischen durch
+einen Benutzer bestätigt, siehe oben): Der nachfolgende Übergabestand
+beschreibt die Analysephase. In dieser Iteration kam der Remuxpfad mit
+externem mkvmerge und manueller Spurauswahl hinzu. Build und synthetische
+Tests bestanden; die GUI startete mit einem Fenster. Der vollständige
+interaktive GUI-Ablauf wurde damals nicht geprüft.
 
 Mit der vorhandenen Test-ISO wurde über einen Integrationstest des echten
 Backends die Playlist `00007.mpls` manuell ausgewählt; sie ist nicht die
@@ -52,9 +129,8 @@ und das Attribut `Archive`. Ein unmittelbar vor dem Remux abgeschlossener
 vollständiger Hashlauf wurde nicht durchgeführt; als Vergleich dient der
 früher dokumentierte Analysewert.
 
-Die Bedienung über die GUI und die sichtbare/hörbare Wiedergabe müssen
-interaktiv nachgeprüft werden; die Akzeptanz ist noch nicht vollständig
-belegt. Die weiteren Einschränkungen stehen im [README](README.md).
+Die Bedienung über die GUI ist inzwischen durch den Benutzertest belegt;
+sichtbare/hörbare Wiedergabe des Hauptfilms steht weiter aus. Die weiteren Einschränkungen stehen im [README](README.md).
 
 ## Releasebereitschaft und offene Punkte
 
@@ -78,31 +154,29 @@ Der heruntergeladene Hash stimmte mit dem Release-Asset überein und die
 entpackte GUI startete. Es wurde kein Stable-Release erstellt; `latest` blieb
 unverändert.
 
-Der vollständige GUI-Klickablauf vom ISO-Auswählen bis zum MKV-Ergebnis,
-sichtbare/hörbare VLC-Wiedergabe und unabhängige MediaInfo-Prüfung sind nicht
-durchgeführt. Ebenfalls offen sind ein formatbewusster Vergleich der
-elementaren Streams, weitere reale Discs/Playlistvarianten und die vollständige
-Streamintegritätsprüfung. Die manuell getestete kurze Playlist `00007.mpls`
-ist kein Nachweis der empfohlenen Hauptfilmplaylist oder allgemeiner
-Playlistkompatibilität. MKVToolNix muss separat bereitgestellt werden; die
-GUI kann den Remux nicht abbrechen und zeigt dabei keinen detaillierten
-Prozentfortschritt.
+Der vollständige GUI-Klickablauf vom ISO-Auswählen bis zum MKV-Ergebnis
+wurde mit dem Remux-Nightly durch einen Benutzer erfolgreich durchgeführt
+(siehe [Stable-Vorbereitung](#stable-vorbereitung-2026-11-30)). Offen sind
+die Abnahme des seitdem geänderten Stands, sichtbare/hörbare Wiedergabe der
+Hauptfilmplaylist, MediaInfo-Prüfung, ein formatbewusster Vergleich der
+elementaren Streams, weitere reale Discs/Playlistvarianten und die
+vollständige Streamintegritätsprüfung. MKVToolNix muss separat
+bereitgestellt werden; die GUI erkennt es und bietet sonst den Download an.
 
-Release-Abnahme: den aktuellen Nightly-Testplan aus einem heruntergeladenen
-Paket vollständig ausführen, Ergebnisse und bekannte Einschränkungen
-dokumentieren und `latest`/Stable-Tags kontrollieren. Diese offenen
-Produktabnahmen hindern die Veröffentlichung eines klar als Prototyp
-gekennzeichneten Nightly nicht, verhindern aber eine Stable- oder
-Produktfreigabe.
+Release-Abnahme: die Muss-Punkte aus [STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable)
+und den [Release-Prozess](docs/RELEASE.md#stable-abnahme) erfüllen,
+Ergebnisse und bekannte Einschränkungen dokumentieren und `latest`/Stable-Tags
+kontrollieren.
 
 ## Historischer Stand vor der Remuxiteration
 
-Findungs- und Konzeptphase, kein Stable-Produktrelease. Die GUI analysiert ISO-
-und BDMV-Quellen und bietet eine unverbindliche Playlist- und Spurauswahl;
-Remux ist nicht implementiert. Die Windows-Workflows und der
+Dieser Abschnitt beschreibt den damaligen Stand und ist überholt.
+Findungs- und Konzeptphase, kein Stable-Produktrelease. Die GUI analysierte ISO-
+und BDMV-Quellen und bot eine unverbindliche Playlist- und Spurauswahl;
+Remux war damals noch nicht implementiert. Die Windows-Workflows und der
 erste Realmedien-Testplan stehen in [Release-Prozess](docs/RELEASE.md) und
 [Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md); CI und erstes Nightly waren
-erfolgreich, der GUI-Test mit der realen ISO steht aus. Die .NET-10-CLI
+erfolgreich, der GUI-Test mit der realen ISO stand damals aus. Die .NET-10-CLI
 erkennt grundlegende BDMV-Verzeichnisstrukturen und listet Playlist-Dateinamen als ungeprüfte
 Kandidaten. Nur bei UDF-ISO-Quellen werden MPLS-Metadaten zusätzlich lesend
 ausgewertet: nominale Dauer, Clipkette und Winkel, Kapitelmarken sowie Audio-
@@ -115,7 +189,7 @@ erzeugt. SubPaths, Erweiterungen und andere Streamreferenztypen als Typ 1
 sind nicht unterstützt; Details und weitere Grenzen stehen im
 [README](README.md). `drive` benötigt einen bereits gemounteten Pfad. Hauptfilm-
 und wirksame Remux-Spurauswahl, vollständige Medienprüfung, MKV-Erzeugung,
-detaillierter Fortschritt und Themes sind nicht implementiert. Die ISO-Analyse enthält inzwischen eine nachvollziehbare
+detaillierter Fortschritt und Themes waren damals nicht implementiert. Die ISO-Analyse enthält inzwischen eine nachvollziehbare
 Langform-Kandidatenauswertung, wählt jedoch keinen Hauptfilm automatisch aus.
 Der Inhaltsprovider ist nur eine vorbereitende Schnittstelle; Entschlüsselung
 und Schlüsselverwaltung fehlen bewusst.
@@ -308,9 +382,11 @@ freigegebenen Arbeitsordner.
 
 ## Offene Entscheidungen und Risiken
 
-- Vollständige Playlist-Unterstützung, Muxer, GUI-Technologie, verlässliche
-  Einzelauswahl des Hauptfilms, Zielplattformen
-  und Produktreleasefreigabe sind offen. Öffentliches Hosting und MIT-Lizenz
+- Muxer: externes `mkvmerge` aus MKVToolNix, nicht mitgeliefert (siehe
+  [STABLE-READINESS](docs/STABLE-READINESS.md)). GUI-Technologie: Windows
+  Forms. Offen bleiben Unterstützung von Winkeln und Zufallswiedergabe,
+  verlässliche Einzelauswahl des Hauptfilms und die Stable-Freigabe.
+  Öffentliches Hosting und MIT-Lizenz
   wurden am 2026-11-29 freigegeben.
 - Playlists können alternative Fassungen und verzweigte Clips enthalten;
   Dateinamen oder Länge allein belegen keinen Hauptfilm. Die vorhandene
@@ -326,6 +402,15 @@ freigegebenen Arbeitsordner.
   Umgehung von Kopierschutz implementieren.
 
 ## Empfohlene nächste Iteration unter Windows
+
+Vorrangig die fünf Muss-Punkte aus
+[STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable) abarbeiten:
+Stand committen und als Nightly veröffentlichen, vom Benutzer gemäß
+[Testplan](docs/NIGHTLY-TESTPLAN.md) abnehmen lassen, Erkennung einer regulär
+installierten MKVToolNix-Version bestätigen, Hauptfilm-Remux mit Wiedergabe
+protokollieren. Danach den Stable-Workflow starten; zwischen abgenommenem
+Nightly und Stable sind nur reine Doku-Commits auf `main` zulässig. Die folgenden Schritte
+beschreiben die allgemeine Entwicklungsumgebung:
 
 1. Stabiles .NET-10-SDK installieren, anschließend in PowerShell im
    Projektverzeichnis ausführen:
@@ -364,7 +449,7 @@ Weitere Details und Releasevorgaben: [Architektur](docs/arc42/README.md).
 Der initiale Projektcommit ist `758fcd5`. Der Projektstand wird mit Freigabe
 vom 2026-11-29 öffentlich unter [MIT](LICENSE) bereitgestellt. Die private
 KnowledgeBase gehört nicht zu diesem Repository und wird separat gepflegt.
-Es gibt ein Nightly-Pre-Release, aber noch kein Stable-Produktrelease.
+Es gibt Nightly-Pre-Releases, aber noch kein Stable-Produktrelease.
 
 Vor einem Commit oder Upload den aktuellen Status mit
 `git status --short --untracked-files=all` prüfen.

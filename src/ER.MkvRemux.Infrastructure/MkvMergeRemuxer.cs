@@ -1,15 +1,23 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DiscUtils.Udf;
 
 namespace ER.MkvRemux.Infrastructure;
 
-public sealed class MkvMergeRemuxer
+public sealed record RemuxProgress(string Description, double? Percent = null);
+
+public sealed partial class MkvMergeRemuxer
 {
+    private const long SpaceReserveBytes = 256L * 1024 * 1024;
+
     public async Task RemuxAsync(
         IsoAnalysisReport report, MplsPlaylistAnalysis selectedPlaylist,
         IReadOnlyList<MplsStream> audio, IReadOnlyList<MplsStream> subtitles,
-        string destination, string mkvmerge, IProgress<string>? progress = null)
+        string destination, string mkvmerge, IProgress<RemuxProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(selectedPlaylist);
@@ -41,6 +49,7 @@ public sealed class MkvMergeRemuxer
         RejectReparsePoints(targetDirectory);
         if (!iso) RejectReparsePoints(source);
         ValidateSelection(selectedPlaylist, audio, subtitles);
+        CheckFreeSpace(report, selectedPlaylist, targetDirectory);
 
         var scratch = Path.Combine(targetDirectory, $".er-mkv-remux-{Guid.NewGuid():N}");
         Directory.CreateDirectory(scratch);
@@ -58,12 +67,12 @@ public sealed class MkvMergeRemuxer
                 var streamDir = FindUdf(udf.GetDirectories(bdmv), "STREAM");
                 var clipDir = FindUdf(udf.GetDirectories(bdmv), "CLIPINF");
                 var indexPath = FindUdf(udf.GetFiles(bdmv), "index.bdmv");
-                Stage(udf.OpenFile(indexPath, FileMode.Open, FileAccess.Read), Path.Combine(scratch, "BDMV", "index.bdmv"));
+                Stage(udf.OpenFile(indexPath, FileMode.Open, FileAccess.Read), Path.Combine(scratch, "BDMV", "index.bdmv"), cancellationToken);
                 var playlistPath = FindUdf(udf.GetFiles(playlistDir), selectedPlaylist.FileName);
-                Stage(udf.OpenFile(playlistPath, FileMode.Open, FileAccess.Read), stagedPlaylist);
+                Stage(udf.OpenFile(playlistPath, FileMode.Open, FileAccess.Read), stagedPlaylist, cancellationToken);
                 StageClips(selectedPlaylist, scratch,
                     (name, clip) => udf.OpenFile(FindUdf(udf.GetFiles(clip ? clipDir : streamDir), name), FileMode.Open, FileAccess.Read),
-                    progress);
+                    progress, cancellationToken);
             }
             else
             {
@@ -74,10 +83,10 @@ public sealed class MkvMergeRemuxer
                 RejectReparsePoints(playlistDir);
                 RejectReparsePoints(streamDir);
                 RejectReparsePoints(clipDir);
-                Stage(OpenDirectoryFile(bdmv, "index.bdmv"), Path.Combine(scratch, "BDMV", "index.bdmv"));
-                Stage(OpenDirectoryFile(playlistDir, selectedPlaylist.FileName), stagedPlaylist);
+                Stage(OpenDirectoryFile(bdmv, "index.bdmv"), Path.Combine(scratch, "BDMV", "index.bdmv"), cancellationToken);
+                Stage(OpenDirectoryFile(playlistDir, selectedPlaylist.FileName), stagedPlaylist, cancellationToken);
                 StageClips(selectedPlaylist, scratch,
-                    (name, clip) => OpenDirectoryFile(clip ? clipDir : streamDir, name), progress);
+                    (name, clip) => OpenDirectoryFile(clip ? clipDir : streamDir, name), progress, cancellationToken);
             }
 
             using (var playlistInput = File.OpenRead(stagedPlaylist))
@@ -86,8 +95,8 @@ public sealed class MkvMergeRemuxer
                 if (JsonSerializer.Serialize(current) != JsonSerializer.Serialize(selectedPlaylist with { M2tsReferences = [] }))
                     throw new IOException("Die Playlist hat sich seit der Analyse geändert. Bitte erneut analysieren.");
             }
-            progress?.Report("Spuren mit mkvmerge identifizieren");
-            var inputInfo = await IdentifyAsync(mkvmerge, stagedPlaylist);
+            progress?.Report(new RemuxProgress("Spuren mit mkvmerge identifizieren"));
+            var inputInfo = await IdentifyAsync(mkvmerge, stagedPlaylist, cancellationToken);
             if (!inputInfo.IsPlaylist || inputInfo.ChapterCount != selectedPlaylist.Chapters.Count)
                 throw new InvalidDataException("mkvmerge hat die Playlist oder ihre Kapitel nicht vollständig erkannt.");
             var audioIds = ResolveTracks(inputInfo, "audio", audio);
@@ -101,10 +110,11 @@ public sealed class MkvMergeRemuxer
             if (subtitleIds.Length == 0) arguments.Add("--no-subtitles");
             else { arguments.Add("--subtitle-tracks"); arguments.Add(string.Join(",", subtitleIds)); }
             arguments.Add(stagedPlaylist);
-            progress?.Report("MKV verlustfrei muxen");
-            await RunAsync(mkvmerge, arguments);
-            progress?.Report("MKV mit mkvmerge prüfen");
-            var outputInfo = await IdentifyAsync(mkvmerge, temporaryOutput);
+            progress?.Report(new RemuxProgress("MKV verlustfrei muxen", 0));
+            await RunAsync(mkvmerge, arguments, cancellationToken,
+                percent => progress?.Report(new RemuxProgress("MKV verlustfrei muxen", percent)));
+            progress?.Report(new RemuxProgress("MKV mit mkvmerge prüfen"));
+            var outputInfo = await IdentifyAsync(mkvmerge, temporaryOutput, cancellationToken);
             if (!outputInfo.Tracks.Any(track => track.Type == "video")
                 || outputInfo.Tracks.Count(track => track.Type == "audio") != audioIds.Length
                 || outputInfo.Tracks.Count(track => track.Type == "subtitles") != subtitleIds.Length
@@ -112,13 +122,78 @@ public sealed class MkvMergeRemuxer
                 || outputInfo.DurationNanoseconds is not long duration
                 || Math.Abs(duration / 1_000_000_000d - selectedPlaylist.DurationSeconds) > 2)
                 throw new InvalidDataException("Die erzeugte MKV enthält nicht die erwarteten Spuren, Kapitel oder die erwartete Laufzeit.");
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryOutput, target);
         }
         finally
         {
-            Directory.Delete(scratch, true);
+            DeleteScratch(scratch, progress);
         }
     }
+
+    private static void DeleteScratch(string scratch, IProgress<RemuxProgress>? progress)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(scratch)) Directory.Delete(scratch, true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= 5)
+                {
+                    progress?.Report(new RemuxProgress($"Temporäres Verzeichnis konnte nicht entfernt werden: {scratch}"));
+                    return;
+                }
+                Thread.Sleep(500 * attempt);
+            }
+        }
+    }
+
+    internal static long? RequiredStagingBytes(IsoAnalysisReport report, MplsPlaylistAnalysis playlist)
+    {
+        long total = 0;
+        foreach (var clip in playlist.Clips.Select(item => item.ClipId).Distinct(StringComparer.Ordinal))
+        {
+            var reference = playlist.M2tsReferences.FirstOrDefault(item => !item.AlternateAngle && item.ClipId == clip && item.StreamPath is not null);
+            var file = reference is null ? null : report.M2tsFileAnalyses.FirstOrDefault(item =>
+                string.Equals(item.FileName, reference.StreamPath, StringComparison.OrdinalIgnoreCase));
+            if (file is null) return null;
+            total += file.FileLengthBytes;
+        }
+        return total;
+    }
+
+    private static void CheckFreeSpace(IsoAnalysisReport report, MplsPlaylistAnalysis playlist, string targetDirectory)
+    {
+        if (RequiredStagingBytes(report, playlist) is not long staging || FreeBytes(targetDirectory) is not long free)
+            return;
+        // Staged clips and the muxed MKV coexist until the temporary directory is removed.
+        var required = 2 * staging + SpaceReserveBytes;
+        if (free < required)
+            throw new IOException($"Zu wenig freier Speicher im Zielverzeichnis: benötigt etwa {required / 1073741824d:0.0} GiB (Zwischenkopie und MKV), verfügbar {free / 1073741824d:0.0} GiB.");
+    }
+
+    private static long? FreeBytes(string directory)
+    {
+        if (OperatingSystem.IsWindows())
+            return GetDiskFreeSpaceEx(Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar,
+                out var available, out _, out _) ? (long)available : null;
+        try
+        {
+            return new DriveInfo(directory).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException)
+        {
+            return null;
+        }
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceEx(string directory, out ulong available, out ulong total, out ulong free);
 
     private static bool IsWithin(string path, string root)
     {
@@ -156,28 +231,62 @@ public sealed class MkvMergeRemuxer
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
 
-    private static void StageClips(MplsPlaylistAnalysis playlist, string scratch, Func<string, bool, Stream> open, IProgress<string>? progress)
+    private static void StageClips(MplsPlaylistAnalysis playlist, string scratch, Func<string, bool, Stream> open,
+        IProgress<RemuxProgress>? progress, CancellationToken cancellationToken)
     {
         if (playlist.Clips.Count == 0 || playlist.PlaybackType != 1
             || playlist.Clips.Any(clip => clip.StillMode != 0 || clip.AlternateAngles.Count != 0
                 || clip.ClipId.Length != 5 || clip.ClipId.Any(c => c is < '0' or > '9')
                 || !string.Equals(clip.ClipCodec, "M2TS", StringComparison.OrdinalIgnoreCase)))
             throw new NotSupportedException("Leere Playlists, andere Clips als M2TS, Zufallswiedergabe, Stillstände und alternative Winkel werden beim Remux noch nicht unterstützt.");
-        foreach (var clip in playlist.Clips.Select(item => item.ClipId).Distinct(StringComparer.Ordinal))
+        var clips = playlist.Clips.Select(item => item.ClipId).Distinct(StringComparer.Ordinal).ToArray();
+        var streams = new List<(string Clip, Stream Stream)>();
+        try
         {
-            progress?.Report($"Clip {clip} lesend vorbereiten");
-            Stage(open(clip + ".clpi", true), Path.Combine(scratch, "BDMV", "CLIPINF", clip + ".clpi"));
-            Stage(open(clip + ".m2ts", false), Path.Combine(scratch, "BDMV", "STREAM", clip + ".m2ts"));
+            foreach (var clip in clips)
+                streams.Add((clip, open(clip + ".m2ts", false)));
+            var total = Math.Max(1, streams.Sum(item => item.Stream.Length));
+            long copied = 0;
+            for (var index = 0; index < clips.Length; index++)
+            {
+                var clip = clips[index];
+                var description = $"Clip {clip} ({index + 1}/{clips.Length}) lesend vorbereiten";
+                progress?.Report(new RemuxProgress(description, 100d * copied / total));
+                Stage(open(clip + ".clpi", true), Path.Combine(scratch, "BDMV", "CLIPINF", clip + ".clpi"), cancellationToken);
+                var streamStart = copied;
+                Stage(streams[index].Stream, Path.Combine(scratch, "BDMV", "STREAM", clip + ".m2ts"), cancellationToken,
+                    bytes => progress?.Report(new RemuxProgress(description, 100d * (streamStart + bytes) / total)));
+                copied += streams[index].Stream.Length;
+            }
+        }
+        finally
+        {
+            foreach (var item in streams) item.Stream.Dispose();
         }
     }
 
-    private static void Stage(Stream input, string target)
+    private static void Stage(Stream input, string target, CancellationToken cancellationToken, Action<long>? copiedBytes = null)
     {
         using (input)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            input.CopyTo(output, 1024 * 1024);
+            var buffer = new byte[4 * 1024 * 1024];
+            var timer = Stopwatch.StartNew();
+            long total = 0;
+            int read;
+            while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, read);
+                total += read;
+                if (copiedBytes is not null && timer.ElapsedMilliseconds >= 500)
+                {
+                    copiedBytes(total);
+                    timer.Restart();
+                }
+            }
+            copiedBytes?.Invoke(total);
         }
     }
 
@@ -204,9 +313,9 @@ public sealed class MkvMergeRemuxer
         }).ToArray();
     }
 
-    private static async Task<Identification> IdentifyAsync(string executable, string file)
+    private static async Task<Identification> IdentifyAsync(string executable, string file, CancellationToken cancellationToken)
     {
-        var json = await RunAsync(executable, ["-J", file]);
+        var json = await RunAsync(executable, ["-J", file], cancellationToken);
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         var container = root.GetProperty("container");
@@ -226,22 +335,65 @@ public sealed class MkvMergeRemuxer
         return new Identification(tracks, chapters, isPlaylist, duration);
     }
 
-    private static async Task<string> RunAsync(string executable, IEnumerable<string> arguments)
+    private static async Task<string> RunAsync(string executable, IEnumerable<string> arguments,
+        CancellationToken cancellationToken, Action<double>? percent = null)
     {
-        var start = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        var start = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+        start.ArgumentList.Add("--output-charset");
+        start.ArgumentList.Add("UTF-8");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         foreach (var key in new[] { "MKVMERGE_DEBUG", "MKVTOOLNIX_DEBUG", "MTX_DEBUG", "MKVMERGE_ENGAGE", "MKVTOOLNIX_ENGAGE", "MTX_ENGAGE" })
             start.Environment.Remove(key);
         using var process = Process.Start(start) ?? throw new IOException("mkvmerge konnte nicht gestartet werden.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stdout = ReadOutputAsync(process.StandardOutput, percent);
         var stderr = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            await process.WaitForExitAsync(CancellationToken.None);
+            throw;
+        }
         var output = await stdout;
         var error = await stderr;
         if (process.ExitCode != 0)
             throw new IOException($"mkvmerge meldet Exitcode {process.ExitCode}:\n{output}\n{error}");
         return output;
     }
+
+    private static async Task<string> ReadOutputAsync(StreamReader reader, Action<double>? percent)
+    {
+        var output = new StringBuilder();
+        var line = new StringBuilder();
+        var buffer = new char[4096];
+        int read;
+        while ((read = await reader.ReadAsync(buffer)) != 0)
+        {
+            output.Append(buffer, 0, read);
+            if (percent is null) continue;
+            for (var i = 0; i < read; i++)
+            {
+                if (buffer[i] is '\r' or '\n')
+                {
+                    if (ProgressPattern().Match(line.ToString()) is { Success: true } match)
+                        percent(int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+                    line.Clear();
+                }
+                else line.Append(buffer[i]);
+            }
+        }
+        return output.ToString();
+    }
+
+    [GeneratedRegex(@"(\d{1,3})\s*%\s*$")]
+    private static partial Regex ProgressPattern();
 
     private sealed record IdentifiedTrack(int Id, string Type, int? StreamId);
     private sealed record Identification(IdentifiedTrack[] Tracks, int ChapterCount, bool IsPlaylist, long? DurationNanoseconds);
