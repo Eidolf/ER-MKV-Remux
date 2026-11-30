@@ -53,25 +53,26 @@ In allen Fällen blieben weder Zieldatei noch Zwischenordner noch
 mkvmerge-Prozess zurück. Ein automatisierter GUI-Start zeigte die
 mkvmerge-Statuszeile mit und ohne gespeicherte Einstellung korrekt.
 
-**Empfehlung: Fast Stable.** Die fünf Muss-Punkte stehen in
-[STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable): Stand
-committen und als Nightly bauen, dieses Nightly durch einen Benutzer
-abnehmen (inkl. Abbruch und Analysedauer), Erkennung einer regulär
-installierten MKVToolNix-Version bestätigen, Hauptfilm-Remux (`00003.mpls`)
-mit sichtbarer und hörbarer Wiedergabe protokollieren und Stable aus genau
-dem abgenommenen Code starten (danach nur reine Doku-Commits).
+**Empfehlung: Fast Stable.** Das Nightly der Stable-Vorbereitung ist
+veröffentlicht; dessen vollständige Benutzerabnahme ist nicht belegt.
+Nach Review und Integration dieses PRs das endgültige Paket bewusst als
+Nightly veröffentlichen und die offenen Prüfungen einschließlich Abbruch,
+regulärer MKVToolNix-Installation und Hauptfilmwiedergabe dokumentieren.
+Die Muss-Punkte stehen in
+[STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable).
 
 ### Absicherungsreview 2026-11-30
 
-Nur Prüfung und Dokumentation, keine Codeänderung. Ergebnisse in
+Historischer Stand vor Veröffentlichung des Nightlys `…2254…`. Nur Prüfung
+und Dokumentation, keine Codeänderung. Ergebnisse in
 [STABLE-READINESS](docs/STABLE-READINESS.md), Abschnitte 7 bis 10:
 
 - **Veröffentlichungsstand:** Das Remux-Nightly stammt aus `00fef99`. Die
   Stable-Vorbereitung wurde mit der Release-Entscheidung vom 2026-11-30
   (**A: Nightly**, siehe
   [STABLE-READINESS](docs/STABLE-READINESS.md#11-release-entscheidung-2026-11-30))
-  committet und wird als nächstes Nightly veröffentlicht. Es gibt kein
-  `latest`-Release.
+  committet und wurde danach als Nightly `…2254…` veröffentlicht. Damals
+  gab es kein `latest`-Release.
 - **mkvmerge-Erkennung:** Der offizielle Installer (64- und 32-Bit) wird
   über Program Files und den Uninstall-Eintrag erkannt (Installer-Quelltext
   und Parser-Probe). Nicht erkannt werden portable Versionen in beliebigen
@@ -139,7 +140,9 @@ mit Versionsdatei, Paket-README, Projekt- und Abhängigkeitslizenzen sowie
 SHA-256-Datei. Der Workflow baut, führt das Anwendungstestprogramm und
 Versionsberechnungstests aus und bricht bei Fehlern ab. Nightlies beziehen
 ihre Basis ausschließlich aus Stable-Tags, sind Pre-Releases und dürfen
-GitHub-`latest` nicht setzen; nur Stable darf `latest` setzen.
+GitHub-`latest` nicht setzen; nur Stable darf `latest` setzen. Nach
+Integration dieses PRs entfällt der Zeitplan. Pull Requests starten CI,
+keine Veröffentlichung; ein Nightly wird bei Bedarf manuell gestartet.
 
 Das Remux-Nightly
 [`v2026.11.1-nightly.20261130.1918.46493753178.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.1918.46493753178.1)
@@ -153,6 +156,12 @@ ist 51.896.371 Bytes groß (284 Dateien, keine PDBs); SHA-256:
 Der heruntergeladene Hash stimmte mit dem Release-Asset überein und die
 entpackte GUI startete. Es wurde kein Stable-Release erstellt; `latest` blieb
 unverändert.
+
+Das spätere Nightly
+[`v2026.11.1-nightly.20261130.2254.46531555807.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.2254.46531555807.1)
+enthält die Stable-Vorbereitung aus `3da291e`; CI und Release-Lauf waren
+erfolgreich, ZIP-Hash und GUI-Start wurden geprüft. Der dokumentierte
+Benutzertest oben betrifft das frühere Remux-Nightly.
 
 Der vollständige GUI-Klickablauf vom ISO-Auswählen bis zum MKV-Ergebnis
 wurde mit dem Remux-Nightly durch einen Benutzer erfolgreich durchgeführt
@@ -403,13 +412,12 @@ freigegebenen Arbeitsordner.
 
 ## Empfohlene nächste Iteration unter Windows
 
-Vorrangig die fünf Muss-Punkte aus
-[STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable) abarbeiten:
-Stand committen und als Nightly veröffentlichen, vom Benutzer gemäß
-[Testplan](docs/NIGHTLY-TESTPLAN.md) abnehmen lassen, Erkennung einer regulär
-installierten MKVToolNix-Version bestätigen, Hauptfilm-Remux mit Wiedergabe
-protokollieren. Danach den Stable-Workflow starten; zwischen abgenommenem
-Nightly und Stable sind nur reine Doku-Commits auf `main` zulässig. Die folgenden Schritte
+Vorrangig den PR prüfen, nach Integration das endgültige Paket manuell als
+Nightly bereitstellen und die Muss-Punkte aus
+[STABLE-READINESS](docs/STABLE-READINESS.md#muss-vor-stable) nach
+[Testplan](docs/NIGHTLY-TESTPLAN.md) abarbeiten. Der Stable-Workflow ist
+erst nach bewusster Freigabe zu starten. Zwischen abgenommenem Nightly und
+Stable sind nur reine Doku-Commits außerhalb des Pakets zulässig. Die folgenden Schritte
 beschreiben die allgemeine Entwicklungsumgebung:
 
 1. Stabiles .NET-10-SDK installieren, anschließend in PowerShell im

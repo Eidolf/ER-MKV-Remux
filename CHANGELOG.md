@@ -81,8 +81,8 @@ status: "draft"
   Abbruchpfad, Release-Regeln), Erwartungswerte für `00003.mpls` im
   Testplan und Hinweis auf zurückgebliebene `.er-mkv-remux-*`-Ordner.
 - Release-Entscheidung vom 2026-11-30 dokumentiert: Nightly zur
-  Benutzerabnahme, kein Stable; nach der Abnahme nur reine Doku-Commits bis
-  zum Stable. Lokale Paketierung erfordert PowerShell 7.
+  Benutzerabnahme, kein Stable. Das Nightly der Stable-Vorbereitung wurde
+  anschließend veröffentlicht. Lokale Paketierung erfordert PowerShell 7.
 
 ### Geändert
 
@@ -95,5 +95,9 @@ status: "draft"
   64 MiB. Test-ISO: 1284,6 s → 11,1 s bei identischen Analyseergebnissen.
 - mkvmerge wird mit `--output-charset UTF-8` aufgerufen.
 - Fenstertitel „ER-MKV-Remux“.
+- Zeitgesteuerte Nightly-Veröffentlichung entfernt; Release-Läufe werden
+  bewusst manuell gestartet, Pull Requests prüfen Build und Tests ohne Release.
+- Release-Dokumentation und bekannte Einschränkungen auf den veröffentlichten
+  Kandidaten und den noch offenen Abnahmestand synchronisiert.
 
 Nightly-Pre-Releases wurden veröffentlicht; ein Stable-Release steht aus.

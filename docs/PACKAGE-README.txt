@@ -56,6 +56,8 @@ Ausgabe wird auf erkannte Video-/Spurzahlen, Kapitelanzahl und Laufzeit
 geprueft; dies ersetzt weder Streamvergleich noch Medienplayer-Abnahme.
 
 Bekannte Einschraenkungen und Teststand:
+Der GUI-Gesamtablauf wurde mit einer Test-ISO erfolgreich erprobt;
+weitere Medien und sichtbare/hoerbare Hauptfilm-Wiedergabe sind offen.
 https://github.com/Eidolf/ER-MKV-Remux/blob/main/docs/STABLE-READINESS.md
 Details:
 https://github.com/Eidolf/ER-MKV-Remux

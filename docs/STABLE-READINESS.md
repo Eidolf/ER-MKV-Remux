@@ -10,20 +10,20 @@ status: "draft"
 
 # Stable-Readiness-Review
 
-Stand: 2026-11-30. Grundlage ist das vom Benutzer abgenommene Remux-Nightly
+Stand: 2026-12-01. Grundlage ist das vom Benutzer getestete Remux-Nightly
 `v2026.11.1-nightly.20261130.1918.46493753178.1` (Commit `00fef99`) und die
 danach umgesetzte Stable-Vorbereitung. Abschnitte 7 bis 10 enthalten das
-anschließende Absicherungsreview (nur Prüfung und Dokumentation, keine
-Codeänderung), Abschnitt 11 die Release-Entscheidung.
+anschließende historische Absicherungsreview, Abschnitt 11 die damalige
+Release-Entscheidung. Die aktuelle Empfehlung steht in Abschnitt 6.
 
 **Veröffentlichungsstand:** Die Stable-Vorbereitung (Erkennung, Abbruch,
 Fortschritt, Speicherplatzprüfung, optionaler Hash, schnellere Analyse)
-wurde am 2026-11-30 zusammen mit diesem Dokument auf `main` committet und
-wird als nächstes Nightly veröffentlicht (Tag: erstes Nightly nach dem
-Remux-Nightly auf der
-[Release-Seite](https://github.com/Eidolf/ER-MKV-Remux/releases)). Bis zur
-Benutzerabnahme dieses Nightlys gilt der Stand als ungeprüft. Ein
-`latest`-Release gibt es nicht; alle bisherigen Releases sind Pre-Releases.
+wurde in `3da291e` auf `main` committet und als
+[`v2026.11.1-nightly.20261130.2254.46531555807.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.2254.46531555807.1)
+veröffentlicht. Release-Lauf und CI waren erfolgreich; der ZIP-Hash wurde
+geprüft und die GUI aus dem Paket gestartet. Der erfolgreiche Benutzertest
+ist für das ältere Remux-Nightly dokumentiert; eine vollständige Abnahme des
+aktualisierten Pakets ist nicht belegt. Ein Stable-Release gibt es nicht.
 
 ## Ausgangslage
 
@@ -183,11 +183,10 @@ Codestelle belegt; die Belege stehen in den Abschnitten 7 bis 10.
 
 ### Muss vor Stable
 
-1. **Stand committen, nach `main` integrieren und ein Nightly bauen.** Mit
-   der Release-Entscheidung vom 2026-11-30 (Abschnitt 11) umgesetzt; als
-   erfüllt gilt der Punkt, sobald das Nightly erfolgreich veröffentlicht
-   ist. Das Remux-Nightly aus `00fef99` enthält weder Erkennung noch
-   Abbruch, Fortschritt, Speicherplatzprüfung oder die schnellere Analyse.
+1. **Kandidaten nach Review integrieren und das endgültige Paket prüfen.**
+   Das Nightly aus `3da291e` ist veröffentlicht. Dieser PR ändert aber den
+   Release-Workflow und das Paket-README; nach Integration muss daher ein
+   bewusst gestartetes Nightly des endgültigen Stands geprüft werden.
 2. **Dieses Nightly durch einen Benutzer gemäß [Testplan](NIGHTLY-TESTPLAN.md)
    in der GUI abnehmen**, einschließlich Abbrechen (Schritt 9) und
    gemessener Analysedauer (Schritt 3). Bisher sind Analysebeschleunigung,
@@ -206,9 +205,10 @@ Codestelle belegt; die Belege stehen in den Abschnitten 7 bis 10.
 5. **Stable aus genau dem abgenommenen Code starten.** Der Workflow baut
    immer den aktuellen Stand von `main` (Abschnitt 10). Zwischen
    abgenommenem Nightly und Stable-Start sind nur reine Doku-Commits
-   zulässig (etwa das Protokoll der Abnahme); vor dem Start mit
-   `git diff --stat <Nightly-Tag> origin/main` prüfen, dass sich keine
-   Dateien unter `src/`, `tests/`, `scripts/` oder `.github/` geändert haben.
+   außerhalb des Pakets    zulässig (etwa das Protokoll der Abnahme); vor dem Start alle geänderten
+   Dateien mit `git diff --name-only <Nightly-Tag> origin/main` prüfen.
+   Insbesondere müssen auch Paket-README, Lizenzen, Assets, Build- und
+   Workflowdateien unverändert sein.
    Jede andere Änderung erfordert ein neues Nightly und eine neue Abnahme.
 
 ### Sollte vor Stable
@@ -217,7 +217,7 @@ Codestelle belegt; die Belege stehen in den Abschnitten 7 bis 10.
    Sprache/Codecs oder BDMV-Ordner). Derzeit ist keine zweite Disc
    verfügbar. Ist das bis zum Stable so, die Validierung auf eine Disc in den
    Stable-Release-Notes ausdrücklich nennen. Der feste Notes-Text in
-   `release.yml` erwähnt das bisher nicht.
+   `release.yml` nennt nun die eine Test-ISO.
 2. MediaInfo-Abnahme der Hauptfilm-MKV gemäß Testplan Schritt 13.
 3. Ein vollständiger Remux auf ein NAS-/UNC-Ziel. Speicherplatzprüfung und
    Staging über SMB sind bisher nur über die Codepfade abgedeckt, die
@@ -284,17 +284,18 @@ Codestelle belegt; die Belege stehen in den Abschnitten 7 bis 10.
 Der Kernnutzen ist durch einen echten Benutzertest belegt. Die
 Analyse ist im Standardpfad rund 115-mal schneller, ohne dass sich die
 Ergebnisse ändern. Die ergänzten Bedienelemente (Abbruch, Fortschritt,
-mkvmerge-Erkennung, Speicherplatzprüfung) sind am echten Medium geprüft.
-Das Absicherungsreview (Abschnitte 7 bis 10) hat keinen Stable-Blocker im
-Code gefunden: Die Erkennung deckt den offiziellen Installer ab, der
-Abbruchpfad hinterlässt im normalen Betrieb weder Prozesse noch Dateien und
-die Releaseregeln halten.
+mkvmerge-Erkennung, Speicherplatzprüfung) wurden technisch geprüft; die
+GUI-Abnahme dieser Elemente am echten Medium ist nicht dokumentiert.
+Das Absicherungsreview beschreibt auch eine belegte Einschränkung: Nach
+fehlgeschlagener Bereinigung kann die GUI trotzdem behaupten, temporäre
+Dateien seien entfernt worden. Der manuelle Umgang mit Resten ist
+dokumentiert; eine Korrektur ist nicht Teil dieser Iteration.
 
-Gegen „Stable bereit“ sprechen keine Codefehler, sondern fehlende
-Nachweise: Der geprüfte Stand war bis zur Release-Entscheidung in keinem
-Nightly enthalten. Kein Benutzer hat ihn bedient. Ein Hauptfilm-Remux mit Wiedergabe fehlt. Sind die fünf
-Muss-Punkte erfüllt, kann der Stable-Workflow ohne weitere Codeänderungen
-gestartet werden.
+Gegen „Stable bereit“ sprechen fehlende Nachweise: Die Abnahme des
+aktualisierten Pakets, die Erkennung einer regulären Installation und die
+sichtbare/hörbare Hauptfilmwiedergabe sind nicht protokolliert. Der PR und
+das endgültige Paket müssen ebenfalls geprüft werden. Der frühere
+Benutzertest belegt den Kernnutzen, nicht diese Einzelprüfungen.
 
 ## 7. Review: mkvmerge-Erkennung
 
@@ -475,6 +476,10 @@ dafür nicht nötig.
 
 ## 10. Release-Review
 
+Historische Prüfung vom 30.11.2026; der Zeitplan wird mit diesem PR
+entfernt und der Notes-Text ergänzt. Der veröffentlichte Workflow auf
+`main` bleibt bis zum Merge unverändert.
+
 Geprüft wurden `.github/workflows/release.yml`, `.github/workflows/ci.yml`,
 `scripts/release_version.py` und `scripts/build-release.ps1` sowie der
 Stand auf GitHub (Releases-API und Actions-Läufe am 30.11.2026).
@@ -494,18 +499,20 @@ Anmerkungen ohne Blockerwirkung:
 - Der Stable-Lauf baut den aktuellen Stand von `main` und prüft nicht, ob
   dieser Commit als Nightly abgenommen wurde. Das ist eine Prozessregel
   (Muss-Punkt 5).
-- Der Notes-Text in `release.yml` gilt gleichermaßen für Nightly und Stable.
-  Er nennt die Einschränkungen, aber nicht den Validierungsumfang (eine
-  Disc) und nicht den Abbruch bei mkvmerge-Warnungen; siehe Sollte-Punkt 1.
+- Der damalige Notes-Text in `release.yml` galt für Nightly und Stable.
+  Er nannte weder den Validierungsumfang (eine Disc) noch den Abbruch bei
+  mkvmerge-Warnungen; der angepasste Text ergänzt beides.
   `--generate-notes` ergänzt die Commit-Liste.
 - Beginnt ein neuer UTC-Monat, heißt der erste Stable `2026.12.1`. Das ist
   regelkonform, weicht aber von den bisherigen Nightly-Namen `2026.11.1-…`
   ab.
-- Der Zeitplan (`cron: '17 2 * * *'`) erzeugt jede Nacht ein Nightly aus
-  `main`, auch ohne neue Commits. Mehrere Nightlies aus demselben Commit
-  sind deshalb möglich; für die Abnahme zählt der Commit, nicht der Tag.
+- Der damalige Zeitplan erzeugte Nightlies auch ohne neue Commits. Nach
+  Integration dieses PRs werden Releases nur bewusst manuell gestartet.
 
 ## 11. Release-Entscheidung 2026-11-30
+
+Historische Entscheidung; das darin geforderte Nightly wurde inzwischen
+veröffentlicht. Die aktuelle Entscheidung steht in Abschnitt 6.
 
 **Entscheidung: A) Nightly veröffentlichen. Kein Stable.**
 

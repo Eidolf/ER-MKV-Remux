@@ -12,7 +12,7 @@ status: "draft"
 
 Grundlage sind die [ER-Release-Standards](https://github.com/Eidolf/Knowledge-Platform/blob/main/Standards/RELEASE_STANDARDS.md)
 und das [Release-ADR](https://github.com/Eidolf/Knowledge-Platform/blob/main/ADR-Release-Versioning-Strategy.md).
-Zum Cutover existieren keine Stable-Tags; der erste Kandidat des jeweiligen
+Derzeit existieren keine Stable-Tags; der erste Kandidat des jeweiligen
 UTC-Monats ist `YYYY.M.1`. Die Versionsquelle sind ausschließlich gültige
 Stable-Git-Tags `vYYYY.M.PATCH`, nicht Dateistand, Nightly oder Release-Datum.
 Weitere Stable-Releases im selben UTC-Monat erhöhen den höchsten PATCH um 1;
@@ -23,10 +23,13 @@ führt zum Fehler statt zu einer rückwärts laufenden Version.
 
 - CI baut bei Push auf `main` und Pull Requests unter Windows die gesamte
   Solution und führt die Anwendungstests und Versionstests aus.
-- Der Release-Workflow läuft täglich um 02:17 UTC als Nightly und kann unter
-  **Actions → Nightly und Stable Release → Run workflow** mit `nightly` oder
-  `stable` manuell gestartet werden. Nur `main` ist zulässig; `main` muss der
-  Default-Branch sein.
+- Nach Integration dieser Änderung hat der Release-Workflow keinen Zeitplan.
+  Er wird unter **Actions → Nightly und Stable Release → Run workflow** mit
+  `nightly` oder `stable` bewusst manuell gestartet. Nur `main` ist zulässig;
+  `main` muss der Default-Branch sein. Ein Pull Request startet CI, erstellt
+  aber weder ein Nightly noch einen Tag oder ein Release. Nach Review und
+  Integration kann ein Nightly bei Bedarf manuell veröffentlicht werden.
+  Bis zur Integration gilt der Zeitplan auf `main` weiterhin.
 - Ein Nightly nutzt den nächsten Stable-Kandidaten, UTC-Zeit und zur
   Eindeutigkeit Run-ID und Laufversuch: beispielsweise
   `v2026.11.1-nightly.20261130.0000.12345.1`. Wiederholte Nightlies erhöhen
@@ -58,20 +61,18 @@ im Übergabedokument festgehalten sind:
 4. Ein Remux der empfohlenen Hauptfilm-Playlist `00003.mpls` wurde mit
    sichtbarer und hörbarer Wiedergabe protokolliert.
 5. Seit dem abgenommenen Nightly gibt es auf `main` nur reine
-   Doku-Commits. Der Stable-Workflow baut den aktuellen `main`-Stand und ist
+   Doku-Commits außerhalb des Pakets. Der Stable-Workflow baut den aktuellen `main`-Stand und ist
    nicht an ein bestimmtes Nightly gebunden; vor dem Start mit
-   `git diff --stat <Nightly-Tag> origin/main` prüfen, dass `src/`, `tests/`,
-   `scripts/` und `.github/` unverändert sind.
+   `git diff --name-only <Nightly-Tag> origin/main` alle Änderungen prüfen;
+   insbesondere müssen Paket-README, Lizenzen, Assets, Build- und
+   Workflowdateien unverändert sein.
 
 Die Release Notes des Stable nennen die bekannten Einschränkungen aus dem
 [Review](STABLE-READINESS.md#bekannte-einschränkungen-für-release-notes)
 (keine Winkel, keine Zufallswiedergabe oder wechselnden PIDs, keine
 Entschlüsselung, mkvmerge separat, mkvmerge-Warnungen brechen ab, bisher
-eine validierte Disc). Der feste Notes-Text in `release.yml` (lokaler
-Arbeitsstand) nennt Winkel, Stillstände/Zufallswiedergabe, wechselnde PIDs
-und separates mkvmerge, aber weder den Abbruch bei mkvmerge-Warnungen noch
-die Validierung auf nur einer Disc; diese Punkte werden nach dem Lauf in den
-Release Notes ergänzt.
+eine validierte Disc). Der feste Notes-Text in `release.yml` nennt diese
+Punkte; die übrigen Einschränkungen sind vor der Freigabe zu prüfen.
 
 Der `VERSION.txt`-Wert und die .NET-Informationsversion enthalten die
 vollständige Release-Version. Die numerische .NET-Assembly-/Dateiversion
@@ -157,7 +158,13 @@ blieb unverändert. Laut Rückmeldung vom 2026-11-30 hat ein Benutzer das
 damals aktuelle Remux-Nightly in der GUI erfolgreich vom ISO-Auswählen bis
 zur fertigen MKV mit Video, gewählten Audio- und Untertitelspuren getestet.
 Der danach geänderte Stand (Erkennung, Abbruch, Fortschritt, schnellere
-Analyse) ist noch nicht als Nightly veröffentlicht.
+Analyse) wurde danach veröffentlicht:
+[`v2026.11.1-nightly.20261130.2254.46531555807.1`](https://github.com/Eidolf/ER-MKV-Remux/releases/tag/v2026.11.1-nightly.20261130.2254.46531555807.1)
+aus `3da291e`. Der [Release-Lauf](https://github.com/Eidolf/ER-MKV-Remux/actions/runs/46531555807)
+und die [CI](https://github.com/Eidolf/ER-MKV-Remux/actions/runs/46531520481)
+waren erfolgreich; laut dokumentierter Paketprüfung stimmte der ZIP-Hash
+mit dem Asset überein und die GUI startete. Der frühere Benutzertest
+betraf das Remux-Nightly, nicht nachweislich dieses aktualisierte Paket.
 
 ## Fehler und Wiederherstellung
 

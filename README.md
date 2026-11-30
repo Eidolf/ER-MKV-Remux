@@ -22,15 +22,18 @@ mkvmerge wählen, Remux) mit dem Nightly erfolgreich durchgeführt. Der Stand
 ist ein Stable-Kandidat; die Bewertung „Fast Stable“ und die verbleibenden
 Muss-Punkte stehen in [STABLE-READINESS](docs/STABLE-READINESS.md). Die
 Stable-Vorbereitung (mkvmerge-Erkennung, Abbruch, Fortschritt,
-Speicherplatzprüfung, schnellere Analyse) ist ab dem 2026-11-30 auf `main`
-und wird als Nightly zur Benutzerabnahme veröffentlicht; Abnahme nach
+Speicherplatzprüfung, schnellere Analyse) wurde als Nightly veröffentlicht.
+Die dokumentierte Benutzerabnahme betrifft das vorherige Remux-Nightly;
+die Prüfung des aktualisierten Pakets erfolgt nach dem
 [Testplan](docs/NIGHTLY-TESTPLAN.md).
 
 ## Funktionsstand
 
 Eine Windows-Forms-Oberfläche ermöglicht die manuelle Analyse, Auswahl und
 den Remux. CI sowie Nightly- und Stable-Abläufe nach ER-Standard sind
-integriert; Nightly-Pre-Releases wurden veröffentlicht. Details zu Paket,
+integriert; Nightly-Pre-Releases wurden veröffentlicht. Künftig erfolgt kein
+zeitgesteuerter Nightly-Lauf; Veröffentlichungen werden bewusst manuell
+gestartet, Pull Requests lösen ausschließlich CI aus. Details zu Paket,
 Download, Versionierung und Freigabe stehen im [Release-Prozess](docs/RELEASE.md),
 der konkrete Realmedienablauf im [Nightly-Testplan](docs/NIGHTLY-TESTPLAN.md).
 
