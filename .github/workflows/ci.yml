@@ -1,0 +1,27 @@
+name: Build und Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Solution bauen
+        run: dotnet build .\ER-MKV-Remux.sln -c Release
+      - name: Anwendungstests
+        run: dotnet run --project .\tests\ER.MkvRemux.Tests -c Release --no-build
+      - name: Versionstests
+        run: python -m unittest discover -s tests -p test_release_version.py

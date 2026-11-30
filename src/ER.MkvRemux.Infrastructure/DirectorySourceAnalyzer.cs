@@ -14,7 +14,7 @@ public sealed class DirectorySourceAnalyzer : ISourceAnalyzer
         {
             if (!File.Exists(source.Path))
                 throw new FileNotFoundException("ISO-Datei nicht gefunden.", source.Path);
-            throw new NotSupportedException("ISO-Analyse ist noch nicht implementiert; ein gemountetes Image kann als Verzeichnis untersucht werden.");
+            throw new NotSupportedException("Dieses Prüfmodul verarbeitet nur Verzeichnisse; ISO-Dateien werden durch IsoSourceAnalyzer untersucht.");
         }
 
         if (source.Kind is not (SourceKind.BdmvDirectory or SourceKind.MountedDrive))
@@ -46,7 +46,7 @@ public sealed class DirectorySourceAnalyzer : ISourceAnalyzer
             CountFiles(clipInfo, ".clpi"));
     }
 
-    private static string FindEntry(string parent, string name, bool directory)
+    internal static string FindEntry(string parent, string name, bool directory)
     {
         var matches = (directory ? Directory.EnumerateDirectories(parent) : Directory.EnumerateFiles(parent))
             .Where(path => string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase))

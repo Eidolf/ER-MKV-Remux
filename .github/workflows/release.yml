@@ -1,0 +1,94 @@
+name: Nightly und Stable Release
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: Nightly oder Stable veröffentlichen
+        type: choice
+        required: true
+        default: nightly
+        options:
+          - nightly
+          - stable
+
+permissions:
+  contents: write
+
+concurrency:
+  group: er-mkv-remux-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Nur main veröffentlichen
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Releases dürfen nur aus main gestartet werden.'
+          }
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Version aus Stable-Tags bestimmen
+        id: version
+        shell: pwsh
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type || 'nightly' }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          $version = python .\scripts\release_version.py --type $env:RELEASE_TYPE --run-id $env:RUN_ID --attempt $env:RUN_ATTEMPT
+          if ($LASTEXITCODE -ne 0) { throw 'Versionsberechnung fehlgeschlagen.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Bauen, testen und Windows-Paket erzeugen
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .\scripts\build-release.ps1 -Version $env:VERSION -OutputDirectory (Join-Path $env:RUNNER_TEMP 'release')
+      - name: Paket als Workflow-Artefakt sichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: ER-MKV-Remux-${{ steps.version.outputs.version }}-win-x64
+          path: ${{ runner.temp }}\release\*.zip*
+          if-no-files-found: error
+      - name: Stable-Basis erneut prüfen und unveränderlichen Tag erstellen
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git fetch origin --tags
+          if ($LASTEXITCODE -ne 0) { throw 'Tags konnten nicht aktualisiert werden.' }
+          $candidate = python .\scripts\release_version.py --type stable
+          if ($LASTEXITCODE -ne 0) { throw 'Stable-Basis konnte nicht bestimmt werden.' }
+          if (($env:VERSION -split '-nightly\.')[0] -ne $candidate) {
+            throw 'Stable-Basis oder UTC-Monat hat sich geändert; Lauf erneut starten.'
+          }
+          $tag = "v$env:VERSION"
+          git tag $tag $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Tag existiert bereits oder konnte nicht erstellt werden.' }
+          git push origin "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw 'Tag konnte nicht veröffentlicht werden.' }
+      - name: GitHub Release veröffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_TYPE: ${{ inputs.release_type || 'nightly' }}
+        run: |
+          $tag = "v$env:VERSION"
+          $zip = Join-Path $env:RUNNER_TEMP "release\ER-MKV-Remux-$env:VERSION-win-x64.zip"
+          $flags = if ($env:RELEASE_TYPE -eq 'nightly') { @('--prerelease', '--latest=false') } else { @('--latest=true') }
+          gh release create $tag $zip "$zip.sha256" --verify-tag --title "ER-MKV-Remux $env:VERSION" --generate-notes `
+            --notes 'Analyseprototyp: nur bereits entschlüsselte Quellen; kein Remuxing.' @flags
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release konnte nicht veröffentlicht werden; Tag nicht löschen oder verschieben.' }

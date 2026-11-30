@@ -2,6 +2,8 @@
 **/obj/
 .vs/
 *.user
+__pycache__/
+*.pyc
 *.[iI][sS][oO]
 *.[mM][kK][vV]
 *.[mM]2[tT][sS]
