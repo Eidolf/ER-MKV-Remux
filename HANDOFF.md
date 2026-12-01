@@ -1,14 +1,38 @@
 ---
 title: "ER-MKV-Remux: Übergabe Linux zu Windows"
 schema_version: "1.0"
-version: "0.11.0"
-last_updated: "2026-11-30T23:55:00Z"
+version: "0.12.0"
+last_updated: "2026-12-01T01:26:28Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
 ---
 
 # Übergabe Linux zu Windows
+
+## README-Neuordnung
+
+Der vollständige [vorherige README-Stand](https://github.com/Eidolf/ER-MKV-Remux/blob/d582d6532e440a92caa02a24571fed0f558372d8/README.md)
+ist historisch und bleibt für den Informationsabgleich erhalten. Die
+folgenden Zuordnungen betreffen seine ursprünglichen Abschnitte und
+Themenblöcke; aktuelle Bedienung steht in [Bedienung und Entwicklung](docs/BENUTZUNG.md).
+
+| Ursprünglicher Abschnitt / Themenblock | Entscheidung und Begründung | Fachquelle |
+| --- | --- | --- |
+| Einleitung: Ziel und Funktionsbeschreibung | Kurz in der README belassen: vermittelt den Produktnutzen. | README |
+| Einleitung: Benutzerabnahme, Stable-Bewertung und Nightly | Durch Status und Links ersetzen: historische Abnahme und Freigabe sind keine Einstiegsschritte. | [Stable-Vorbereitung](#stable-vorbereitung-2026-11-30), [Release](docs/RELEASE.md) |
+| Funktionsstand: GUI und Releaseablauf | GUI kurz belassen; Releasehistorie und CI auslagern, weil sie den Einstieg überfrachten. | [Release](docs/RELEASE.md), [Changelog](CHANGELOG.md) |
+| Funktionsstand: CLI, ISO-Bericht, Integrität und Prüfungsfortschritt | Kernunterschied und Schreib-/Integritätsgrenzen kurz belassen; Bedienungsdetails auslagern. | [Bedienung](docs/BENUTZUNG.md#cli-und-lokaler-build), [Architektur](docs/arc42/README.md) |
+| Funktionsstand: Benchmark | Nur Link: Messwerte und Vergleichsbedingungen sind ein Nachweis, keine Produktanleitung. | [Analysegeschwindigkeit](docs/STABLE-READINESS.md#2-analysegeschwindigkeit) |
+| Funktionsstand: MPLS-/M2TS-Parser, Grenzwerte und Fehler | Fähigkeiten und wesentliche Grenzen zusammenfassen; Parsermechanik auslagern. | [Architektur](docs/arc42/README.md#3-lösungsstrategie-und-bausteine) |
+| Funktionsstand: Kandidatenauswertung und Empfehlungen | Manuelle Auswahl kurz belassen; Regeln, Schwellen und Testdisc-Ergebnisse auslagern. | [Kandidaten](#kandidaten-vorsortierung), [Empfehlungen](#hauptfilm-empfehlungen) |
+| Funktionsstand: M2TS- und Remux-Testläufe | Durch Links ersetzen: konkrete Ergebnisse und Abnahmen gehören in Berichte. | [M2TS-Validierung](#m2ts-validierung-mit-der-test-iso), [Remuxiteration](#remuxiteration-2026-11-30), [Testplan](docs/NIGHTLY-TESTPLAN.md) |
+| Funktionsstand: Remux, Einschränkungen und mkvmerge | Für sichere Nutzung kurz belassen; Suchreihenfolge und Prüfdetails auslagern. | [Bedienung](docs/BENUTZUNG.md#gui-remux), [Lizenzentscheidung](docs/STABLE-READINESS.md#1-mkvmerge-lizenz-und-verteilung) |
+| Funktionsstand: Befehle und isolierter PowerShell-Build | Kürzesten Einstieg belassen, vollständige Befehle und das unveränderte Beispiel auslagern: Entwickleranleitung statt Produktübersicht. | [Bedienung](docs/BENUTZUNG.md#isolierter-build-und-iso-lauf) |
+| Funktionsstand: GUI-Ablauf, Platzbedarf, Abbruch und Restdateien | Ablauf und wichtige Sicherheitshinweise belassen; ausführliche Bedienung auslagern. | [Bedienung](docs/BENUTZUNG.md#gui-remux), [Abbruchreview](docs/STABLE-READINESS.md#8-review-abbruchpfad) |
+| Funktionsstand: Laufzeitvoraussetzungen und JSON-Ansicht | Voraussetzungen und Ergebniszugriff knapp belassen; technische Einzelheiten auslagern. | [Bedienung](docs/BENUTZUNG.md), [Architektur](docs/arc42/README.md) |
+| Grenzen und offene Validierung | Nutzerrelevante Grenzen kurz belassen; offene Nachweise und Maßnahmen verlinken. | [Stable-Readiness](docs/STABLE-READINESS.md), [Testplan](docs/NIGHTLY-TESTPLAN.md) |
+| Projektstatus und Lizenz | Aktuellen Status und MIT-Lizenz belassen; Veröffentlichungshistorie und Assetdetails auslagern. | [Release](docs/RELEASE.md), [historischer README-Stand](https://github.com/Eidolf/ER-MKV-Remux/blob/d582d6532e440a92caa02a24571fed0f558372d8/README.md) |
 
 ## Stable-Vorbereitung 2026-11-30
 

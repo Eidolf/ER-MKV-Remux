@@ -1,8 +1,8 @@
 ---
 title: "Changelog: ER-MKV-Remux"
 schema_version: "1.0"
-version: "0.10.0"
-last_updated: "2026-11-30T23:55:00Z"
+version: "0.11.0"
+last_updated: "2026-12-01T01:26:28Z"
 tier: 5
 ai_usage: "allowed"
 status: "draft"
@@ -86,6 +86,10 @@ status: "draft"
 
 ### Geändert
 
+- README als Produkteinstieg neu gegliedert; ausführliche Bedienung und
+  isolierter Build stehen in [Bedienung und Entwicklung](docs/BENUTZUNG.md).
+  Die [Übergabe](HANDOFF.md#readme-neuordnung) dokumentiert die
+  Inhaltszuordnung und verlinkt den ursprünglichen Stand.
 - Alle Projekte auf .NET 10 LTS umgestellt; SDK-Previewversionen ausgeschlossen.
 - Typische ISO-, MKV- und M2TS-Mediendateien werden von Git ignoriert.
 - ISO-Analyse liest standardmäßig nicht mehr die gesamte ISO zweimal für
