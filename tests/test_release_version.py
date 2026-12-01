@@ -1,3 +1,10 @@
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from datetime import datetime, timezone, timedelta
 from scripts.release_version import candidate, release_version
@@ -31,6 +38,43 @@ class ReleaseVersionTests(unittest.TestCase):
                 release_version("nightly", [], now, run, attempt)
         with self.assertRaises(ValueError):
             release_version("beta", [], now)
+
+
+class ReleaseWorkflowTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_release_arguments_for_stable_and_nightly(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        step = workflow.split("      - name: GitHub Release veröffentlichen\n", 1)[1]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+
+        with tempfile.TemporaryDirectory() as temp:
+            for kind, version, flags in (
+                ("stable", "2026.12.1", ["--latest=true"]),
+                ("nightly", "2026.12.1-nightly.20261201.0044.123.1",
+                 ["--prerelease", "--latest=false"]),
+            ):
+                with self.subTest(kind=kind):
+                    capture = Path(temp) / "args.json"
+                    env = os.environ.copy()
+                    env.update(RUNNER_TEMP=temp, RELEASE_TYPE=kind,
+                               RELEASE_VERSION=version, GH_CAPTURE=str(capture))
+                    mock = (
+                        "function gh { $args | ConvertTo-Json -Compress | "
+                        "Set-Content -LiteralPath $env:GH_CAPTURE -Encoding utf8; "
+                        "$global:LASTEXITCODE = 0 }\n"
+                    )
+                    subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command",
+                                    mock + script], env=env, check=True)
+                    args = json.loads(capture.read_text(encoding="utf-8-sig"))
+                    zip_path = str(Path(temp) / "release" / f"ER-MKV-Remux-{version}-win-x64.zip")
+                    self.assertEqual(args[:5], ["release", "create", f"v{version}",
+                                                zip_path, f"{zip_path}.sha256"])
+                    self.assertEqual(args[5:9], ["--verify-tag", "--title",
+                                                 f"ER-MKV-Remux {version}", "--generate-notes"])
+                    self.assertEqual(args[9], "--notes")
+                    self.assertIn("mkvmerge", args[10])
+                    self.assertEqual(args[11:], flags)
 
 
 if __name__ == "__main__":
