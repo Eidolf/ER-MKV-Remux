@@ -207,8 +207,8 @@ Fehlerdetails enthalten und liegen ausschließlich im Arbeitsordner.
 
 Eine spätere produktive GUI muss den [Theme-Engine-Vertrag](https://github.com/Eidolf/ER-DesignSystem/blob/main/THEME_ENGINE.md)
 erfüllen: mehrere Themes, Light/Dark, Systemmodus, vollständige semantische
-Tokens, zugängliche Auswahl und Laufzeitwechsel. Der minimalistische
-minimalistische Windows-Forms-Oberfläche implementiert ausdrücklich keine Theme-Engine.
+Tokens, zugängliche Auswahl und Laufzeitwechsel. Die minimalistische
+Windows-Forms-Oberfläche implementiert ausdrücklich keine Theme-Engine.
 
 ## 6. Entscheidungen und Releases
 
@@ -216,7 +216,9 @@ Schichten und Content-Provider sind ein Entwurf, kein Beweis der Eignung für
 jedes Medium. Nach dem ER-Release-Standard ist CalVer `YYYY.M.PATCH` das
 Default; Git-Tags `v<VERSION>`, Nightlies mit UTC-Zeitstempel und nur Stable
 als Grundlage für die nächste Version. Nightly-Pre-Releases sind
-veröffentlicht; ein Stable-Release steht aus.
+veröffentlicht; ein Stable-Release steht aus. Nach Integration der Änderung
+entfällt der Zeitplan; Releases werden manuell gestartet. Pull Requests
+führen CI aus, veröffentlichen aber kein Nightly.
 Die öffentliche Repositoryveröffentlichung unter MIT ist freigegeben;
 eine Produktreleasefreigabe steht aus. Der Windows-Releaseprozess,
 die Abgrenzung von Nightly und Stable sowie die Paketstruktur sind im
@@ -247,8 +249,9 @@ Der echte Remuxpfad wurde zusätzlich mit einer kurzen Playlist der Test-ISO
 ausgeführt. Das Ergebnis enthält Video, die ausgewählten Audio-/Untertitel-
 Spuren und ein Kapitel; `mkvmerge -J` und `mkvinfo` erkennen die MKV. Ein
 VLC-Dummy-Ausgabetest dekodierte das erste Bild, ersetzt aber keine sichtbare
-und hörbare Wiedergabe. Vollständiger GUI-Klickablauf, MediaInfo und
-formatbewusster Streamvergleich sind offen. Details:
+und hörbare Wiedergabe. Der GUI-Klickablauf wurde später durch einen Benutzer
+bestätigt; MediaInfo, sichtbare/hörbare Hauptfilmwiedergabe und ein
+formatbewusster Streamvergleich stehen weiter aus. Details:
 [Übergabedokument](../../HANDOFF.md#remuxiteration-2026-11-30).
 Die Kandidatenauswertung wird zusätzlich synthetisch auf Mehrfachkandidaten,
 kurze Titel, fehlende Video-Streams, wiederholte Clips und unvollständige

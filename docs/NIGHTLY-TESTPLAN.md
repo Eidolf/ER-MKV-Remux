@@ -44,7 +44,7 @@ status: "draft"
    zeigt die Statuszeile "mkvmerge v<Version>: <Pfad>" der installierten
    MKVToolNix-Version, ohne dass etwas ausgewählt wurde. Erscheint "mkvmerge
    nicht gefunden" mit dem Link "MKVToolNix herunterladen", den
-   Installationspfad notieren (Muss-Punkt der Stable-Abnahme) und mkvmerge
+   Installationspfad und fehlgeschlagene Erkennung notieren und mkvmerge
    über "mkvmerge auswählen" setzen. Nach einem Neustart muss der Pfad
    erhalten bleiben.
 3. ISO-Auswahl und Analyse: ISO auswählen, Checkbox "Vollständige
@@ -108,7 +108,7 @@ status: "draft"
 14. Quelle: Groesse und Änderungsdatum nach dem Durchlauf erneut
     aufnehmen und mit dem direkt vor Schritt 3 erfassten Wert vergleichen;
     SHA-256 nur, wenn der optionale Hashlauf genutzt wurde.
-    Erwartet: gleicher Hash und gleiche Groesse/Änderungszeit. Im Analysebericht
+    Erwartet: gleiche Groesse/Änderungszeit und bei Hashlauf gleicher Hash. Im Analysebericht
     ausserdem `Success=true`, `SourceUnchanged=true`, 111 Referenzen und
     12 eindeutige M2TS-Dateien pruefen.
 15. Optional Fehlerpfad: mit einer absichtlich ungueltigen kleinen ISO
